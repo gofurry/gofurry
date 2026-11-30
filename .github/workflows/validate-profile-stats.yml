@@ -7,6 +7,10 @@ on:
         description: Last complete UTC date (YYYY-MM-DD, optional)
         type: string
         required: false
+      public_calendar_counts:
+        description: Optional JSON array of 365 anonymous public Profile day counts for comparison
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -43,6 +47,14 @@ jobs:
             args+=(--end "$WINDOW_END")
           fi
           go run ./cmd/profile-stats "${args[@]}"
+
+      - name: Diagnose same-window differences against the anonymous profile
+        if: inputs.public_calendar_counts != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WINDOW_END: ${{ inputs.end }}
+          PUBLIC_CALENDAR_COUNTS: ${{ inputs.public_calendar_counts }}
+        run: go run ./.github/profile-calendar-diff.go
 
       - name: Upload verified SVGs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
