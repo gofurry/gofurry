@@ -54,9 +54,24 @@ I write about software engineering, performance, infrastructure, computer graphi
 ## 📊 GitHub Stats
 
 <p align="center">
-  <img src="./profile/stats.svg" height="165" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="./profile/top-langs.svg" height="165" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./profile/overview-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./profile/overview-light.svg">
+    <img src="./profile/overview-light.svg" width="392" alt="GitHub overview with stars, forks, followers, repositories, pull requests, and issues">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./profile/contributions-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./profile/contributions-light.svg">
+    <img src="./profile/contributions-light.svg" width="392" alt="GitHub contributions over 365 complete UTC days">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./profile/activity-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./profile/activity-light.svg">
+    <img src="./profile/activity-light.svg" width="800" alt="Weekly GitHub contribution activity over 365 complete UTC days, with weekly average and peak week">
+  </picture>
 </p>
 
 ---

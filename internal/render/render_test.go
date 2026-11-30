@@ -46,6 +46,11 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 				if len(doc) == 0 || !bytes.Equal(doc, second[name]) {
 					t.Fatal("missing or nondeterministic SVG")
 				}
+				for _, line := range bytes.Split(doc, []byte("\n")) {
+					if !bytes.Equal(line, bytes.TrimRight(line, " \t")) {
+						t.Fatal("SVG has trailing whitespace that would fail the publication diff check")
+					}
+				}
 				tree := readSVG(t, doc)
 				if tree.Role != "img" || tree.ViewBox != card.viewBox || tree.Title.Text != card.title ||
 					tree.LabelledBy != tree.Title.ID+" "+tree.Description.ID {

@@ -1,14 +1,24 @@
-# Profile-A1 · 统计契约与 SVG 生成器
+# Profile Stats · 统计契约、SVG 与发布验证
 
-## 现有仓库和工作流
+## 正式更新工作流
 
-审计基线为 `main` 的 `69ecc4e`。`README.md` 的 GitHub Stats 区块引用 `profile/stats.svg` 和 `profile/top-langs.svg`，`profile/night-rainbow.svg` 已无 README 引用。`.github/workflows/grs.yml` 在每日 03:00 UTC（北京时间 11:00）及手动触发时运行，使用第三方 Actions 生成三份 SVG。现有工作流以 `contents: write` 运行，在文件变化时由 Actions bot 提交并推送。Profile-A 的新增代码和本地预览独立于这条工作流。
+`Update Profile Statistics` 仅在 `gofurry/gofurry` 默认分支发布。`.github/workflows/grs.yml` 每日于 03:17 UTC（北京时间 11:17）调度，也支持手动触发。工作流使用 `ubuntu-latest`、10 分钟超时、固定并发组 `profile-statistics` 和 `contents: write`。Go 版本取自 `go.mod`。Actions Checkout 与 Setup Go 使用已验证的官方发布 SHA。
+
+工作流运行 `go test ./...` 和 `go vet ./...`，使用内置 `GITHUB_TOKEN` 将实时结果写入独立暂存目录。完整性、XML 和安全检查通过后，仅复制并暂存正式清单中的六张卡片。有差异时以 `github-actions[bot]` 提交 `chore: update profile statistics`，通过普通 Git push 更新默认分支。保持现有分支提交的顺序。若远程分支在运行期间已前进，需检查变更并从当前默认分支发起一轮新任务。检查或推送失败时，远程保留上一套有效资源。
+
+可在 Actions 中选择 `Update Profile Statistics` → `Run workflow`，分支选择 `main`。也可用以下命令触发。[工作流入口](https://github.com/gofurry/gofurry/actions/workflows/grs.yml)
+
+```sh
+gh workflow run grs.yml --repo gofurry/gofurry --ref main
+```
+
+接入前基线为 `3170941`。正式切换清理了 `stats-organization/github-readme-stats-action`、`yoshi389111/github-profile-3d-contrib`、Night Rainbow 复制步骤及旧的 `stats.svg`、`top-langs.svg` 和 `night-rainbow.svg`。只读验证工作流和诊断脚本也已清理。
 
 ## 工程结构
 
 | 路径 | 职责 |
 | --- | --- |
-| `cmd/profile-stats/` | 参数解析、数据源选择、组合预览、暂存校验和整目录发布 |
+| `cmd/profile-stats/` | 参数解析、数据源选择、组合预览、真实数据完整性校验、Job Summary 和本地输出目录交换 |
 | `internal/github/` | GitHub GraphQL 查询、可见性筛选、分页、超时和有限重试 |
 | `internal/stats/` | 输入模型、UTC 日期窗口、每日校验和七日聚合 |
 | `internal/render/` | `go:embed` 模板、主题、图表坐标、SVG 渲染 |
@@ -89,21 +99,64 @@ go run ./cmd/profile-stats --fixture testdata/profile-synthetic.json
 go run ./cmd/profile-stats --username gofurry --output .local/profile-preview
 ```
 
-`--username` 默认为 `gofurry`。`--output` 默认为 `.local/profile-preview`，应指向专用目录。`--end YYYY-MM-DD` 以指定的完整 UTC 日期为统计末日。fixture 格式为 `end` 加 `stats` 对象，字段示例见 `testdata/profile-synthetic.json`。
+`--username` 默认为 `gofurry`。`--output` 默认为 `.local/profile-preview`，应指向专用目录。`--end YYYY-MM-DD` 以指定的完整 UTC 日期为统计末日。`--require-complete` 要求实时数据、12 项账户和贡献指标、经总量核对的 365 个完整日，以及通过静态资源和合成标记检查的六张 SVG。`--summary` 把经过筛选的聚合结果写入 `GITHUB_STEP_SUMMARY`。fixture 格式为 `end` 加 `stats` 对象，字段示例见 `testdata/profile-synthetic.json`。
 
 输出包含 `overview-light.svg`、`overview-dark.svg`、`contributions-light.svg`、`contributions-dark.svg`、`activity-light.svg`、`activity-dark.svg` 和 `index.html`。直接打开 `index.html` 即可查看。生成器在同一父目录中暂存全部文件，校验 SVG XML 和预览页的图片引用，再锁定目标并交换目录。目录含有其他文件时保留现状。若安装新目录失败，会尝试还原上一套文件，还原失败时保留备份并返回其路径。相同数据、窗口和主题产生相同 SVG 字节。
 
+## README 与正式资源
+
+`profile/` 仅发布以下文件，由 README 的 GitHub Stats 区块通过相对路径和 `<picture>` 选择主题，Light 为回退。前两张卡片按各自 392 px 自然宽度排版，Activity 为 800 px。GitHub 的图片最大宽度规则使上方两张卡片在空间不足时自动换行，保留各卡片自然比例。[GitHub Profile](https://github.com/gofurry) · [GitHub 响应式图片说明](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/quickstart-for-writing-on-github#adding-an-image-to-suit-your-visitors)
+
+| 卡片 | Light | Dark |
+| --- | --- | --- |
+| GitHub Overview | `overview-light.svg` | `overview-dark.svg` |
+| Contributions | `contributions-light.svg` | `contributions-dark.svg` |
+| Activity | `activity-light.svg` | `activity-dark.svg` |
+
 ## 验证和已知限制
 
-- `gofmt`、`go test ./...`、`go vet ./...` 均通过。HTTP 模拟测试覆盖 GraphQL 解析、错误与限流，以及三个仓库指标的联合分页和筛选。统计和渲染测试覆盖日期边界、峰值并列、部分桶、缺失与重复日期、未舍入周均线、零值及大数值、SVG XML 和旧输出回滚。`go list -m all` 只列出本模块。
+- `gofmt`、`go test ./...`、`go vet ./...` 均通过。HTTP 模拟测试覆盖 GraphQL 解析、错误与限流，以及三个仓库指标的联合分页和筛选。统计和渲染测试覆盖日期边界、峰值并列、部分桶、缺失与重复日期、未舍入周均线、零值及大数值、SVG XML 和旧输出回滚。正式发布前消除了模板生成的行末空格，使 SVG 可以通过 `git diff --check`。`go list -m all` 只列出本模块。
 - 合成数据覆盖 `2025-12-01` 至 `2026-11-30`。预期 Activity 为 `922` 次贡献、`241` 个活跃日、周均 `17.7`，峰值为 `2026-01-20` 至 `2026-01-26` 的 `56` 次贡献。
 - 连续两次生成的六张 SVG 和 HTML 的 SHA-256 分别一致。使用 Edge 直接打开本地文件，检查了 920、690 和 390 px 视口的卡片对齐及窄屏滚动。常规合成数据与接近 `int64` 上限的压力数据都通过了 SVG 文字边界和重叠检查。SVG 文本与卡片底色的对比度最低为 Light 5.08:1、Dark 6.15:1。
-- 真实数据验证待完成。当前环境没有已确认适用的受限 `GITHUB_TOKEN`，本地 `gh` 会话未用于统计查询。Actions 凭据的字段覆盖、私有贡献开关效果和日历边界仍需实测。
 - GitHub 的归因条件、计数限制和可见性适用于这些指标；账户迁移、仓库转移和 GitHub 异步刷新也可能改变后来查询到的结果。[GitHub 贡献计数规则](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference)
 - 目录交换含两次重命名，读者可能在两次操作之间短暂看不到目标目录。若进程在交换期间被强制中止，可从同级 `.profile-stats-*` 目录中的 `previous` 恢复，确认生成进程已结束后再清理残留锁。
 
-## Profile-B 后续事项
+## Profile-B 真实数据验证
 
-1. 先用目标仓库的受限 Actions `GITHUB_TOKEN` 实测字段、UTC 边界和公开匿名数据的展示范围，确认符合上线口径。
-2. 视觉验收后，确定 README 统计区域的 `<picture>` 亮暗切换、两行布局和窄屏策略。将通过校验的六份 SVG 按明确的文件清单发布到正式资源路径，并验证 GitHub 实际渲染。
-3. 在 B 阶段将定时工作流切换到 Go 生成器，规划失败保留、并发和有差异时的 bot 提交，移除第三方生成步骤及旧文件前核对引用。生成器继续只负责生成文件，工作流负责发布。
+目标仓库的 `ubuntu-latest` 运行器使用 `contents: read` 的内置 `GITHUB_TOKEN` 成功取数和渲染。GraphQL 总计、逐日加总、完整日期和各卡片字段均通过核对。与匿名公开 Profile 日历之间 5 次净差的来源定位为本次窗口内对行内评论型 PR review 的计入差异。正式卡片采用经过验证的受限 GraphQL 口径。
+
+### Actions 实测
+
+| 检查 | 结果 |
+| --- | --- |
+| 凭据及环境 | `gofurry/gofurry` 仓库的 Actions 安装令牌，`contents: read`。Go 由 `go.mod` 设置，GitHub CLI 会话仅用于触发任务、获取状态及下载验证产物。 |
+| 窗口 | `2025-11-30` 至 `2026-11-29` UTC，首尾均含。365 日完整，其中 148 日为显式零值，52 个完整七日桶和 1 个初始部分桶。 |
+| Overview | Stars 187、Forks 8、Followers 15、Public repos 27、Pull requests 159、Issues 209。真实仓库查询完整返回，合格仓库数少于单页上限。跨页和异常游标由测试覆盖。 |
+| Contributions | Commits 2334、Pull requests 159、Code reviews 1、Repos committed 46、Issues opened 209、Repos created 32。六项字段均返回数值。 |
+| Activity | API 总计和每日加总均为 2736，活跃日 217，周均 52.5，峰值 165（`2026-11-09` 至 `2026-11-15`）。 |
+| 匿名受限活动 | GraphQL `restrictedContributionsCount` 返回 0。该值限定于此令牌、此窗口和账号公开设置下的回传数据。 |
+| 验证产物 | 六张真实 SVG 通过 XML、外部资源和合成标记检查，第一次和第二次运行的 SHA-256 逐文件一致。验证产物保留三天。 |
+
+- 首次受限验证与六张 SVG。[验证运行](https://github.com/gofurry/gofurry/actions/runs/46493260744)
+- 同窗口逐日对比及复测 SVG。[日历诊断运行](https://github.com/gofurry/gofurry/actions/runs/46493994815)
+- 七个差异日的单日 GraphQL 日历与 PR review 计数复核。[逐日 review 诊断运行](https://github.com/gofurry/gofurry/actions/runs/46494563984)
+
+### 差异定位
+
+从匿名公开日历提取同一窗口的 365 个日期和日计数，仅用于交叉核对。公开日历共 2741 次贡献、217 个活跃日、周均 52.6，峰值周及峰值次数与 Actions 一致。358 天的日计数一致，七个差异日如下。[公开 Profile](https://github.com/gofurry)
+
+| UTC 日期 | 公开日历 | Actions GraphQL | 单日 Actions PR review |
+| --- | ---: | ---: | ---: |
+| 2026-04-03 | 0 | 1 | 1 |
+| 2026-04-08 | 1 | 0 | 0 |
+| 2026-04-15 | 12 | 11 | 0 |
+| 2026-04-29 | 12 | 11 | 0 |
+| 2026-07-09 | 5 | 4 | 0 |
+| 2026-08-06 | 23 | 22 | 0 |
+| 2026-08-27 | 19 | 18 | 0 |
+
+公开记录显示，4 月 3 日唯一一项带独立审查摘要的 review 由受限 GraphQL 计入。另六天的 review 均只有行内评论，没有独立审查摘要，公开日历各计一次。这六天的单日 GraphQL review 数都为零。4 月 3 日和 8 日对应同一个 PR。该分类解释此账户此次实测的全部差值，GitHub 对所有账号的计数细节以其 API 实际回传为准。[GitHub GraphQL contributionsCollection](https://docs.github.com/en/graphql/reference/users#contributionscollection) · [GitHub PR review 说明](https://docs.github.com/en/rest/pulls/reviews)
+
+### 维护与恢复
+
+正式工作流失败时先查看对应 Job Summary 及失败步骤。API 暂时不可用时可重新发起手动任务。出现新的数据差异时，按同一完整 UTC 窗口复核受限 GraphQL 聚合与公开日历，再决定是否恢复更新。如需回退正式切换，使用 Git revert 恢复同一个提交中的 README、旧资源和工作流，并检查回退后引用的文件均存在。

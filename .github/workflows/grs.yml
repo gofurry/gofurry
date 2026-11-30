@@ -1,108 +1,74 @@
-name: Update README cards
+name: Update Profile Statistics
 
 on:
   schedule:
-    # UTC 03:00 / UTC+8 11:00
-    - cron: "0 3 * * *"
-
+    # UTC 03:17 / Beijing 11:17
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: profile-statistics
+  cancel-in-progress: false
+
 jobs:
-  build:
+  publish:
+    if: github.repository == 'gofurry/gofurry' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      # ------------------------------------------------------------
-      # Checkout
-      # ------------------------------------------------------------
+      - name: Checkout default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Prepare profile directory
-        run: mkdir -p profile
-
-      # ------------------------------------------------------------
-      # GitHub Stats
-      # ------------------------------------------------------------
-
-      - name: Generate stats card
-        uses: stats-organization/github-readme-stats-action@v2.0.2
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          card: stats
-          options: "username=gofurry&show_icons=true&theme=gruvbox"
-          path: profile/stats.svg
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fail_on_error: true
+          go-version-file: go.mod
+          cache: false
 
-      # ------------------------------------------------------------
-      # Top Languages
-      # ------------------------------------------------------------
+      - name: Test and vet
+        run: |
+          go test ./...
+          go vet ./...
 
-      - name: Generate top languages card
-        uses: stats-organization/github-readme-stats-action@v2.0.2
-        with:
-          card: top-langs
-          options: "username=gofurry&layout=compact&theme=gruvbox&langs_count=8"
-          path: profile/top-langs.svg
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fail_on_error: true
-
-      # ------------------------------------------------------------
-      # 3D Contribution Calendar
-      # Night Rainbow
-      # ------------------------------------------------------------
-
-      - name: Generate 3D contribution calendar
-        uses: yoshi389111/github-profile-3d-contrib@v0.9.3
+      - name: Generate and verify real statistics
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          USERNAME: gofurry
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          go run ./cmd/profile-stats --username gofurry \
+            --output "$RUNNER_TEMP/profile-stats" --require-complete --summary
 
-      - name: Keep Night Rainbow version
+      - name: Publish the six verified SVGs
         shell: bash
         run: |
-          set -euo pipefail
+          files=(
+            overview-light.svg overview-dark.svg
+            contributions-light.svg contributions-dark.svg
+            activity-light.svg activity-dark.svg
+          )
+          staging="$RUNNER_TEMP/profile-stats"
+          for file in "${files[@]}"; do
+            test -s "$staging/$file"
+          done
 
-          source_file="profile-3d-contrib/profile-night-rainbow.svg"
-          target_file="profile/night-rainbow.svg"
-
-          if [ ! -f "$source_file" ]; then
-            echo "::error::Night Rainbow contribution SVG was not generated."
-            exit 1
-          fi
-
-          cp "$source_file" "$target_file"
-
-          # We only want the Night Rainbow version in the repository.
-          rm -rf profile-3d-contrib
-
-          echo "Night Rainbow contribution calendar generated successfully."
-
-      # ------------------------------------------------------------
-      # Commit generated SVG files
-      # ------------------------------------------------------------
-
-      - name: Commit README cards
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add \
-            profile/stats.svg \
-            profile/top-langs.svg \
-            profile/night-rainbow.svg
-
+          paths=()
+          for file in "${files[@]}"; do
+            install -m 0644 -- "$staging/$file" "profile/$file"
+            paths+=("profile/$file")
+          done
+          git add -- "${paths[@]}"
           if git diff --cached --quiet; then
-            echo "No README card changes."
+            echo 'The published profile statistics are already current.'
             exit 0
           fi
 
-          git commit -m "Update README cards"
-          git push
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: update profile statistics'
+          if ! git push origin "HEAD:$GITHUB_REF"; then
+            echo '::error::Push failed. Start a new workflow dispatch from the current default branch after checking for concurrent changes.'
+            exit 1
+          fi

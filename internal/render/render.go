@@ -155,7 +155,11 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 			if err := templates.ExecuteTemplate(&output, page.template, page.data); err != nil {
 				return nil, fmt.Errorf("render %s: %w", name, err)
 			}
-			files[name] = output.Bytes()
+			lines := bytes.Split(output.Bytes(), []byte("\n"))
+			for i, line := range lines {
+				lines[i] = bytes.TrimRight(line, " \t")
+			}
+			files[name] = bytes.Join(lines, []byte("\n"))
 		}
 	}
 	return files, nil
