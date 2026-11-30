@@ -74,6 +74,12 @@ I write about software engineering, performance, infrastructure, computer graphi
   </picture>
 </p>
 
+<p align="center">
+  Full-size activity chart ·
+  <a href="./profile/activity-light.svg?raw=true">Light</a> ·
+  <a href="./profile/activity-dark.svg?raw=true">Dark</a>
+</p>
+
 ---
 
 <p align="center">

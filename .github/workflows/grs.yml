@@ -43,6 +43,11 @@ jobs:
       - name: Publish the six verified SVGs
         shell: bash
         run: |
+          if ! git diff --cached --quiet; then
+            echo '::error::The Git index already contains staged changes.'
+            exit 1
+          fi
+
           files=(
             overview-light.svg overview-dark.svg
             contributions-light.svg contributions-dark.svg

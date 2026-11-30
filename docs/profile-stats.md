@@ -4,7 +4,7 @@
 
 `Update Profile Statistics` 仅在 `gofurry/gofurry` 默认分支发布。`.github/workflows/grs.yml` 每日于 03:17 UTC（北京时间 11:17）调度，也支持手动触发。工作流使用 `ubuntu-latest`、10 分钟超时、固定并发组 `profile-statistics` 和 `contents: write`。Go 版本取自 `go.mod`。Actions Checkout 与 Setup Go 使用已验证的官方发布 SHA。
 
-工作流运行 `go test ./...` 和 `go vet ./...`，使用内置 `GITHUB_TOKEN` 将实时结果写入独立暂存目录。完整性、XML 和安全检查通过后，仅复制并暂存正式清单中的六张卡片。有差异时以 `github-actions[bot]` 提交 `chore: update profile statistics`，通过普通 Git push 更新默认分支。保持现有分支提交的顺序。若远程分支在运行期间已前进，需检查变更并从当前默认分支发起一轮新任务。检查或推送失败时，远程保留上一套有效资源。
+工作流运行 `go test ./...` 和 `go vet ./...`，使用内置 `GITHUB_TOKEN` 将实时结果写入独立暂存目录。完整性、XML 和安全检查通过后，确认 Git 暂存区为空，再复制并暂存正式清单中的六张卡片。有差异时以 `github-actions[bot]` 提交 `chore: update profile statistics`，通过普通 Git push 更新默认分支。若远程分支在运行期间已前进，需检查变更并从当前默认分支发起一轮新任务。检查或推送失败时，远程保留上一套有效资源。
 
 可在 Actions 中选择 `Update Profile Statistics` → `Run workflow`，分支选择 `main`。也可用以下命令触发。[工作流入口](https://github.com/gofurry/gofurry/actions/workflows/grs.yml)
 
@@ -105,7 +105,7 @@ go run ./cmd/profile-stats --username gofurry --output .local/profile-preview
 
 ## README 与正式资源
 
-`profile/` 仅发布以下文件，由 README 的 GitHub Stats 区块通过相对路径和 `<picture>` 选择主题，Light 为回退。前两张卡片按各自 392 px 自然宽度排版，Activity 为 800 px。GitHub 的图片最大宽度规则使上方两张卡片在空间不足时自动换行，保留各卡片自然比例。[GitHub Profile](https://github.com/gofurry) · [GitHub 响应式图片说明](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/quickstart-for-writing-on-github#adding-an-image-to-suit-your-visitors)
+`profile/` 仅发布以下文件，由 README 的 GitHub Stats 区块通过相对路径和 `<picture>` 选择主题，Light 为回退。前两张卡片按各自 392 px 自然宽度排版，Activity 为 800 px。GitHub 的图片最大宽度规则使上方两张卡片在空间不足时自动换行，保留各卡片自然比例。Activity 下方提供两套全尺寸 SVG 入口，便于在窄屏放大查看坐标轴和图例。[GitHub Profile](https://github.com/gofurry) · [GitHub 响应式图片说明](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/quickstart-for-writing-on-github#adding-an-image-to-suit-your-visitors)
 
 | 卡片 | Light | Dark |
 | --- | --- | --- |
@@ -157,6 +157,13 @@ go run ./cmd/profile-stats --username gofurry --output .local/profile-preview
 
 公开记录显示，4 月 3 日唯一一项带独立审查摘要的 review 由受限 GraphQL 计入。另六天的 review 均只有行内评论，没有独立审查摘要，公开日历各计一次。这六天的单日 GraphQL review 数都为零。4 月 3 日和 8 日对应同一个 PR。该分类解释此账户此次实测的全部差值，GitHub 对所有账号的计数细节以其 API 实际回传为准。[GitHub GraphQL contributionsCollection](https://docs.github.com/en/graphql/reference/users#contributionscollection) · [GitHub PR review 说明](https://docs.github.com/en/rest/pulls/reviews)
 
+### 正式发布验收
+
+- 首次手动运行完成测试、真实数据生成和发布检查。六张 SVG 与已发布版本一致，因此没有产生机器人提交或连带运行。[正式工作流运行](https://github.com/gofurry/gofurry/actions/runs/46495925240)
+- 在隔离的本地 Git 仓库运行了正式发布步骤。仅白名单 SVG 进入机器人提交，重复快照跳过提交，缺少文件或已有暂存改动时终止，分支分叉时普通推送被拒绝并保留远端提交。
+- 使用未登录的 Edge 检查了公开 Profile。1440 px 下顶部两卡对齐，下方 Activity 为 800 px，Light 显示绿色，Dark 显示金橙色。390 px 下顶部卡片自动换行，无页面横向溢出。Activity 随容器缩至约 308 px，细节可通过图下的全尺寸入口查看。登录后的主题切换留待维护者确认。
+- `actionlint`、六张正式 SVG 的 XML 校验、GitHub Markdown 渲染、README 图片引用和敏感数据检查均通过。
+
 ### 维护与恢复
 
-正式工作流失败时先查看对应 Job Summary 及失败步骤。API 暂时不可用时可重新发起手动任务。出现新的数据差异时，按同一完整 UTC 窗口复核受限 GraphQL 聚合与公开日历，再决定是否恢复更新。如需回退正式切换，使用 Git revert 恢复同一个提交中的 README、旧资源和工作流，并检查回退后引用的文件均存在。
+正式工作流失败时先查看对应 Job Summary 及失败步骤。API 暂时不可用时可重新发起手动任务。出现新的数据差异时，按同一完整 UTC 窗口复核受限 GraphQL 聚合与公开日历，再决定是否恢复更新。如需回退正式切换，在一个普通提交中将 README 的统计区块、`profile/` 和 `.github/workflows/grs.yml` 恢复为切换前基线 `3170941` 的对应内容。提交前检查 README 引用完整，并确认没有恢复临时验证工作流。
