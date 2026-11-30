@@ -1,48 +1,57 @@
 <p align="center">
-  ⭐ Go Backend · DevOps · Web Infrastructure · Open-source Builder ⭐
+  ⭐ Founder of LibreCosta. Software engineer and independent maker. ⭐
 </p>
 
 <p align="center">
-  <a href="https://go-furry.com">GoFurry Website</a> ·
-  <a href="https://github.com/gofurry/gofurry-nav-site">GoFurry Monorepo</a> ·
-  <a href="mailto:2660621624@qq.com">Contact</a>
+  <a href="https://librecosta.com">LibreCosta</a> ·
+  <a href="https://github.com/librecosta">GitHub Organization</a> ·
+  <a href="https://gopheratlas.com">GopherAtlas</a> ·
+  <a href="mailto:contact@librecosta.com">Contact</a>
 </p>
 
 ---
 
-### [🐺GoFurry](https://go-furry.com) — Furry website directory and Steam game discovery platform
+I founded [LibreCosta](https://librecosta.com) (成都远岸开物科技有限公司), an independent software company working across software products, developer tools, and creative computing.
 
-One of the largest furry-focused website directories, alongside a dedicated discovery and information platform for furry games on Steam.
+I enjoy exploring how things work, building useful software, and turning technical experiments into experiences worth sharing.
 
-1M+ deduplicated visits and 100K+ community video views. Curates furry websites, Steam games, rankings, release updates, performance data, and community resources.
+## 🌴 Building at LibreCosta
 
-Built and operated as a production multi-service system with Nuxt, Go/Fiber, PostgreSQL, Redis, Nginx, and Docker. Site-wide API P99 remains below 100ms, with more than 10M security and probe events processed.
+Independent software, thoughtfully built.
 
-### 🧰 Tech Stack
+### Products
 
-#### 🔹 Proficient Languages & Backend
+| Project | Description |
+| --- | --- |
+| [GoFurry](https://github.com/librecosta/gofurry) | Discovery and information platform for the furry community. |
+| [Tool4Furry](https://github.com/librecosta/tool4furry) | Browser-based tools for creators and everyday workflows. |
+| [GopherAtlas](https://gopheratlas.com) | Technical writing and engineering knowledge. |
 
-![Languages](https://skillicons.dev/icons?i=go,sqlite,postgres,redis,nginx,mongodb,kafka,elasticsearch,rabbitmq,vscode)
+### Open Source & Engineering
 
-#### 🔹 Frontend
+| Project | Description |
+| --- | --- |
+| [Uptime](https://github.com/librecosta/uptime) | Lightweight, self-hosted service monitoring. |
+| [Harvest](https://github.com/librecosta/harvest) | Structured data collection infrastructure. |
+| [Go Performance Engineering](https://github.com/librecosta/go-performance-engineering) | Evidence-driven performance engineering and reproducible experiments. |
+| [Agent Engineering Template](https://github.com/librecosta/agent-engineering-template) | Structured workflows for agent-assisted software development. |
 
-![Frontend](https://skillicons.dev/icons?i=react,vue,nuxtjs,astro,angular,vite,tailwind,pinia,pnpm,scss,less,ts)
+### Creative Computing
 
-#### 🔹 Operations
+| Project | Description |
+| --- | --- |
+| [SoFarAway](https://github.com/librecosta/sofaraway) | A rhythm-driven flight game with procedural graphics and music. |
+| [The Expanse](https://github.com/librecosta/website) | An immersive procedural desert experience. |
+| [Wavefield](https://github.com/librecosta/wavefield) | Interactive procedural terrain powered by WebGPU. |
+| [Liquid Glass](https://github.com/librecosta/liquid-glass) | Experiments in interactive glass materials. |
 
-![Operations](https://skillicons.dev/icons?i=debian,ansible,docker,k8s,gitlab,prometheus,grafana,cloudflare,sentry)
+## ✍️ Writing & Research
 
-### 🎮 Steam
+I write about software engineering, performance, infrastructure, computer graphics, and the process of building things.
 
-<div align="center">
+[**GopherAtlas**](https://gopheratlas.com) — A growing collection of technical notes, engineering practices, and experiments.
 
-[![Steam](https://img.shields.io/badge/Steam-Profile-873332?logo=steam&logoColor=white&style=flat-square)](https://steamcommunity.com/profiles/76561198370695025)
-[![Steam SDK](https://img.shields.io/badge/Steam%20SDK-steam--go-873332?logo=github&logoColor=white&style=flat-square)](https://github.com/gofurry/steam-go)
-[![Game Site](https://img.shields.io/badge/Game%20Site-go--furry.com-873332?logo=google-chrome&logoColor=white&style=flat-square)](https://go-furry.com/games)
-
-</div>
-
-### 📊 GitHub Stats
+## 📊 GitHub Stats
 
 <p align="center">
   <img src="./profile/stats.svg" height="165" />
@@ -50,14 +59,18 @@ Built and operated as a production multi-service system with Nuxt, Go/Fiber, Pos
   <img src="./profile/top-langs.svg" height="165" />
 </p>
 
-## 🌈 Contributions
-
-<p align="center">
-  <img src="./profile/night-rainbow.svg" alt="GitHub 3D Contribution Calendar" />
-</p>
-
 ---
 
-### 📫 Contact Me
+<p align="center">
+  <em>Explore freely · Build with purpose</em>
+</p>
 
-- Email: `2660621624@qq.com`
+<p align="center">
+  🌴 <strong>LibreCosta</strong> 🥥
+</p>
+
+<p align="center">
+  <a href="https://librecosta.com">Website</a> ·
+  <a href="https://steamcommunity.com/profiles/76561198370695025">Steam</a> ·
+  <a href="mailto:contact@librecosta.com">Contact</a>
+</p>
