@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="392" height="180" viewBox="0 0 392 180" role="img" aria-labelledby="{{.ID}}-title {{.ID}}-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <title id="{{.ID}}-title">{{.Title}}</title>
+  <desc id="{{.ID}}-desc">{{.Description}}</desc>
+  <rect x="1" y="1" width="390" height="178" rx="8" fill="{{.Theme.Background}}" stroke="{{.Theme.Border}}" stroke-width="2"/>
+  <g transform="translate(20 20)" fill="none" stroke="{{.Theme.Accent}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {{template "icon" .Icon}}
+  </g>
+  <text x="46" y="34" font-size="17" font-weight="600" fill="{{.Theme.Text}}">{{.Title}}</text>
+  {{if .Period}}<text x="372" y="33" font-size="11" text-anchor="end" fill="{{.Theme.Muted}}">{{.Period}}</text>{{end}}
+  {{if .Synthetic}}<text x="372" y="{{if .Period}}49{{else}}33{{end}}" font-size="11" text-anchor="end" fill="{{.Theme.Muted}}">Sample data</text>{{end}}
+  {{range .Metrics}}
+  <g transform="translate({{.X}} 78) scale(.875)" fill="none" stroke="{{$.Theme.Muted}}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {{template "icon" .Icon}}
+  </g>
+  <text x="{{.LabelX}}" y="90" font-size="12" fill="{{$.Theme.Muted}}">{{.Label}}</text>
+  <text x="{{.X}}" y="126" font-size="{{.FontSize}}" font-weight="600" fill="{{if .Unavailable}}{{$.Theme.Muted}}{{else}}{{$.Theme.Text}}{{end}}"{{if .TextLength}} textLength="{{.TextLength}}" lengthAdjust="spacingAndGlyphs"{{end}}{{if .Unavailable}} aria-label="Unavailable"{{end}}>{{.Value}}</text>
+  {{end}}
+</svg>

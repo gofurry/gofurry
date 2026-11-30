@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub Profile 统计预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f6f8fa; color: #1f2328; }
+    header, .cards, section h2 { width: min(800px, 100%); margin-inline: auto; }
+    header, section { padding: 24px 16px; }
+    header { width: min(832px, 100%); }
+    h1 { margin: 0; font-size: 24px; }
+    header p { margin: 6px 0 0; color: #656d76; }
+    section { background: #fff; }
+    section.dark { background: #0d1117; color: #e6edf3; }
+    h2 { margin-block: 0 12px; font-size: 16px; font-weight: 600; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    img { display: block; width: 100%; height: auto; }
+    .activity { grid-column: 1 / -1; }
+    .chart-hint { display: none; }
+    @media (max-width: 520px) {
+      .cards { grid-template-columns: minmax(0, 1fr); }
+      .chart-hint { display: block; margin: 0 0 6px; font-size: 12px; color: #656d76; }
+      .dark .chart-hint { color: #7d8590; }
+      .chart-scroll { overflow-x: auto; }
+      .activity img { min-width: 620px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GitHub Profile 统计预览</h1>
+    {{if .Synthetic}}<p>合成测试数据</p>{{else}}<p>{{.Username}} · GitHub API 可见数据</p>{{end}}
+  </header>
+  <main>
+    <section aria-labelledby="light">
+      <h2 id="light" lang="en">Light</h2>
+      <div class="cards" lang="en">
+        <img src="overview-light.svg" width="392" height="180" alt="GitHub Overview: stars earned, pull requests, issues">
+        <img src="contributions-light.svg" width="392" height="180" alt="Contributions: commits, repositories, code reviews">
+        <div class="activity">
+          <p class="chart-hint" lang="zh-CN">横向滚动查看完整趋势图</p>
+          <div class="chart-scroll" tabindex="0" role="region" aria-label="Contribution Activity chart"><img src="activity-light.svg" width="800" height="280" alt="Contribution Activity: totals, active days, weekly average, and weekly chart"></div>
+        </div>
+      </div>
+    </section>
+    <section class="dark" aria-labelledby="dark">
+      <h2 id="dark" lang="en">Dark</h2>
+      <div class="cards" lang="en">
+        <img src="overview-dark.svg" width="392" height="180" alt="GitHub Overview: stars earned, pull requests, issues">
+        <img src="contributions-dark.svg" width="392" height="180" alt="Contributions: commits, repositories, code reviews">
+        <div class="activity">
+          <p class="chart-hint" lang="zh-CN">横向滚动查看完整趋势图</p>
+          <div class="chart-scroll" tabindex="0" role="region" aria-label="Contribution Activity chart"><img src="activity-dark.svg" width="800" height="280" alt="Contribution Activity: totals, active days, weekly average, and weekly chart"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
