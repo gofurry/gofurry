@@ -1,42 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="280" viewBox="0 0 800 280" role="img" aria-labelledby="{{.ID}}-title {{.ID}}-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300" role="img" aria-labelledby="{{.ID}}-title {{.ID}}-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" style="font-variant-numeric: tabular-nums">
   <title id="{{.ID}}-title">{{.Title}}</title>
   <desc id="{{.ID}}-desc">{{.Description}}</desc>
   <defs>
-    <linearGradient id="activity-area" x1="0" y1="105" x2="0" y2="225" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="{{.Theme.Accent}}" stop-opacity=".16"/>
-      <stop offset="1" stop-color="{{.Theme.Accent}}" stop-opacity=".025"/>
+    <linearGradient id="activity-line" x1="66" y1="0" x2="779" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="{{.Theme.ChartLeft}}"/>
+      <stop offset="55%" stop-color="{{.Theme.ChartMiddle}}"/>
+      <stop offset="100%" stop-color="{{.Theme.ChartRight}}"/>
+    </linearGradient>
+    <linearGradient id="activity-area" x1="0" y1="109" x2="0" y2="239" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="{{.Theme.Area}}" stop-opacity=".26"/>
+      <stop offset="100%" stop-color="{{.Theme.Area}}" stop-opacity=".015"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="798" height="278" rx="8" fill="{{.Theme.Background}}" stroke="{{.Theme.Border}}" stroke-width="2"/>
-  <g transform="translate(20 17)" fill="none" stroke="{{.Theme.Accent}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x=".5" y=".5" width="799" height="299" rx="8" fill="{{.Theme.Background}}" stroke="{{.Theme.Border}}" stroke-width="1"/>
+  <g transform="translate(20 17)" fill="none" stroke="{{.Theme.HeadingIcon}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     {{template "icon" .Icon}}
   </g>
   <text x="46" y="31" font-size="17" font-weight="600" fill="{{.Theme.Text}}">{{.Title}}</text>
   {{if .Synthetic}}<text x="780" y="30" font-size="11" text-anchor="end" fill="{{.Theme.Muted}}">Sample data</text>{{end}}
   {{range .Metrics}}
-  <text x="{{.LabelX}}" y="54" font-size="12" fill="{{$.Theme.Muted}}">{{.Label}}</text>
-  <text x="{{.X}}" y="79" font-size="{{.FontSize}}" font-weight="600" fill="{{if .Unavailable}}{{$.Theme.Muted}}{{else}}{{$.Theme.Text}}{{end}}"{{if .TextLength}} textLength="{{.TextLength}}" lengthAdjust="spacingAndGlyphs"{{end}}{{if .Unavailable}} aria-label="Unavailable"{{end}}>{{.Value}}</text>
+  <text x="{{.LabelX}}" y="{{.LabelY}}" font-size="12" fill="{{$.Theme.Muted}}">{{.Label}}</text>
+  <text x="{{.X}}" y="{{.ValueY}}" font-size="{{.FontSize}}" font-weight="600" fill="{{if .Unavailable}}{{$.Theme.Muted}}{{else}}{{$.Theme.Text}}{{end}}"{{if .TextLength}} textLength="{{.TextLength}}" lengthAdjust="spacingAndGlyphs"{{end}}{{if .Unavailable}} aria-label="Unavailable"{{end}}>{{.Value}}</text>
   {{end}}
   {{if .Chart.Ticks}}
   <g fill="{{.Theme.Muted}}" font-size="11" text-anchor="end" aria-hidden="true">
     {{range .Chart.Ticks}}
-    <path d="M 66 {{.Position}} H 779" stroke="{{$.Theme.Border}}" stroke-opacity=".72"/>
+    <path d="M 66 {{.Position}} H 779" stroke="{{$.Theme.Grid}}" stroke-opacity=".76"/>
     <text x="56" y="{{.Position}}" dy="3.5">{{.Label}}</text>
     {{end}}
   </g>
   {{range .Chart.Segments}}
   <path d="{{.Area}}" fill="url(#activity-area)"/>
   {{end}}
-  <g fill="none" stroke="{{.Theme.Accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="url(#activity-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     {{range .Chart.Segments}}<path d="{{.Line}}"/>{{end}}
+  </g>
+  {{with .Chart.AverageY}}<path d="M 66 {{.}} H 779" fill="none" stroke="{{$.Theme.Average}}" stroke-width="1" stroke-dasharray="4 4"/>{{end}}
+  <g fill="none" stroke="{{.Theme.ChartLeft}}" stroke-width="2">
     {{range .Chart.Markers}}<circle cx="{{.X}}" cy="{{.Y}}" r="2"><title>{{.Label}}</title></circle>{{end}}
     {{with .Chart.Partial}}<circle cx="{{.X}}" cy="{{.Y}}" r="3" fill="{{$.Theme.Background}}"><title>{{.Label}} (partial bucket)</title></circle>{{end}}
   </g>
+  {{with .Chart.Peak}}
+  <circle cx="{{.Point.X}}" cy="{{.Point.Y}}" r="4" fill="{{$.Theme.Background}}" stroke="{{$.Theme.Peak}}" stroke-width="2"><title>Peak week: {{.Point.Label}}</title></circle>
+  <text x="{{.ValueX}}" y="{{.ValueY}}" text-anchor="{{.Anchor}}" font-size="11" font-weight="600" paint-order="stroke" stroke="{{$.Theme.Background}}" stroke-width="3" stroke-linejoin="round" fill="{{$.Theme.Peak}}">{{.Value}}</text>
+  {{end}}
   <g fill="{{.Theme.Muted}}" font-size="11" text-anchor="middle" aria-hidden="true">
-    {{range .Chart.Months}}<text x="{{.Position}}" y="244">{{.Label}}</text>{{end}}
+    {{range .Chart.Months}}<text x="{{.Position}}" y="257">{{.Label}}</text>{{end}}
   </g>
+  {{if or .Chart.Segments .Chart.Markers}}
+  <g transform="translate({{if .Chart.AverageY}}272{{else}}332{{end}} 274)" fill="{{.Theme.Muted}}" font-size="11" aria-hidden="true">
+    <path d="M 0 0 H 20" stroke="{{.Theme.ChartMiddle}}" stroke-width="2" stroke-linecap="round"/>
+    <text x="28" y="4">Weekly contributions</text>
+    {{if .Chart.AverageY}}
+    <path d="M 147 0 H 167" stroke="{{.Theme.Average}}" stroke-dasharray="4 4"/>
+    <text x="175" y="4">Weekly average</text>
+    {{end}}
+  </g>
+  {{end}}
   {{else}}
   <text x="400" y="165" text-anchor="middle" font-size="14" fill="{{.Theme.Muted}}">No activity data available</text>
   {{end}}
-  {{if .Chart.Note}}<text x="20" y="264" font-size="11" fill="{{.Theme.Muted}}">{{.Chart.Note}}</text>{{end}}
+  {{if .Chart.Note}}<text x="20" y="291" font-size="10" fill="{{.Theme.Muted}}">{{.Chart.Note}}</text>{{end}}
 </svg>

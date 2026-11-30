@@ -20,23 +20,37 @@ var source embed.FS
 var templates = template.Must(template.ParseFS(source, "templates/*.svg"))
 
 type theme struct {
-	Name, Background, Border, Text, Muted, Accent string
+	Name, Background, Border, Text, Muted string
+	HeadingIcon, MetricIcon               string
+	ChartLeft, ChartMiddle, ChartRight    string
+	Area, Peak, Average, Grid             string
 }
 
 var themes = [...]theme{
-	{"light", "#FFFFFF", "#D0D7DE", "#1F2328", "#656D76", "#1A7F37"},
-	{"dark", "#0D1117", "#30363D", "#E6EDF3", "#7D8590", "#56D364"},
+	{
+		Name: "light", Background: "#FFFFFF", Border: "#D0D7DE", Text: "#1F2328", Muted: "#656D76",
+		HeadingIcon: "#B45309", MetricIcon: "#A16207",
+		ChartLeft: "#B45309", ChartMiddle: "#D97706", ChartRight: "#C2410C",
+		Area: "#D97706", Peak: "#B45309", Average: "#8C959F", Grid: "#D8DEE4",
+	},
+	{
+		Name: "dark", Background: "#0D1117", Border: "#30363D", Text: "#E6EDF3", Muted: "#8B949E",
+		HeadingIcon: "#FBBF24", MetricIcon: "#E5A54B",
+		ChartLeft: "#FBBF24", ChartMiddle: "#F59E0B", ChartRight: "#FB923C",
+		Area: "#F59E0B", Peak: "#FBBF24", Average: "#8B949E", Grid: "#30363D",
+	},
 }
 
 type metric struct {
-	X           int
-	LabelX      int
-	Label       string
-	Icon        string
-	Value       string
-	FontSize    int
-	TextLength  int
-	Unavailable bool
+	X, LabelX, LabelY, ValueY int
+	Label, Icon, Value        string
+	FontSize, TextLength      int
+	Unavailable               bool
+}
+
+type metricSpec struct {
+	Label, Icon string
+	Count       *int64
 }
 
 type heading struct {
@@ -49,7 +63,7 @@ type heading struct {
 type card struct {
 	heading
 	Metrics []metric
-	Period  string
+	Footer  string
 }
 
 type activityCard struct {
@@ -62,20 +76,32 @@ type activityCard struct {
 // a visible sample label and may be shared without implying live GitHub data.
 func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 	period := fmt.Sprintf("%s – %s UTC", report.Window.Start.Format(time.DateOnly), report.Window.End.Format(time.DateOnly))
-	overview := []metric{
-		newMetric(20, 110, "Stars earned", "star", count(report.Stars), 27),
-		newMetric(144, 110, "Pull requests", "pull", count(report.PullRequests), 27),
-		newMetric(268, 110, "Issues", "issue", count(report.Issues), 27),
-	}
-	contributions := []metric{
-		newMetric(20, 110, "Commits", "commit", count(report.Commits), 27),
-		newMetric(144, 110, "Repositories", "repo", count(report.Repositories), 27),
-		newMetric(268, 110, "Code reviews", "review", count(report.CodeReviews), 27),
+	overview := gridMetrics(
+		metricSpec{"Stars earned", "star", report.Stars},
+		metricSpec{"Forks received", "fork", report.Forks},
+		metricSpec{"Followers", "followers", report.Followers},
+		metricSpec{"Public repos", "repo", report.PublicRepos},
+		metricSpec{"Pull requests", "pull", report.PullRequests},
+		metricSpec{"Issues", "issue", report.Issues},
+	)
+	contributions := gridMetrics(
+		metricSpec{"Commits", "commit", report.Commits},
+		metricSpec{"Pull requests", "pull", report.ContributedPullRequests},
+		metricSpec{"Code reviews", "review", report.CodeReviews},
+		metricSpec{"Repos committed", "repo", report.Repositories},
+		metricSpec{"Issues opened", "issue", report.OpenedIssues},
+		metricSpec{"Repos created", "repo-plus", report.CreatedRepos},
+	)
+	peakCount, peakDescription := "", ""
+	if peak := report.Activity.PeakWeek; peak != nil && peak.Total != nil {
+		peakCount = count(peak.Total)
+		peakDescription = " Peak week spans " + bucketDates(*peak) + " UTC."
 	}
 	activity := []metric{
-		newMetric(20, 208, "Total contributions", "", count(report.Activity.Total), 22),
-		newMetric(282, 208, "Active days", "", count(report.Activity.ActiveDays), 22),
-		newMetric(544, 208, "Weekly average", "", average(report.Activity.WeeklyAverage), 22),
+		newMetric(20, 54, 80, 175, "Total contributions", "", count(report.Activity.Total), 23),
+		newMetric(214, 54, 80, 175, "Active days", "", count(report.Activity.ActiveDays), 23),
+		newMetric(408, 54, 80, 175, "Weekly average", "", average(report.Activity.WeeklyAverage), 23),
+		newMetric(602, 54, 80, 175, "Peak week", "", peakCount, 23),
 	}
 	graph := newChart(report)
 	sourceNote := ""
@@ -93,9 +119,11 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 				"overview", "card.svg",
 				card{
 					heading: heading{palette, "overview", "GitHub Overview", "overview",
-						"Public non-fork repository stars and account totals visible to GitHub's API. " +
+						"Stars and forks are totals for public, non-fork repositories owned by the account. " +
+							"Account totals use data visible to GitHub's API. " +
 							describeMetrics(overview) + sourceNote, synthetic},
 					Metrics: overview,
+					Footer:  "Account overview · Visible data",
 				},
 			},
 			{
@@ -103,9 +131,9 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 				card{
 					heading: heading{palette, "contributions", "Contributions", "contributions",
 						"365 complete days, " + period + ". " + describeMetrics(contributions) +
-							" Repositories counts repositories with commit contributions." + sourceNote, synthetic},
+							" Repos committed counts repositories with commit contributions." + sourceNote, synthetic},
 					Metrics: contributions,
-					Period:  period,
+					Footer:  period,
 				},
 			},
 			{
@@ -113,7 +141,8 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 				activityCard{
 					heading: heading{palette, "activity", "Contribution Activity", "activity",
 						"365 complete days, " + period + ". " + describeMetrics(activity) +
-							" Weekly average is per seven calendar days. " + graph.Description + sourceNote, synthetic},
+							" Weekly average is per seven calendar days." + peakDescription + " " +
+							graph.Description + sourceNote, synthetic},
 					Metrics: activity,
 					Chart:   graph,
 				},
@@ -131,8 +160,22 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 	return files, nil
 }
 
-func newMetric(x, width int, label, icon, value string, fontSize int) metric {
-	m := metric{X: x, LabelX: x, Label: label, Icon: icon, Value: value, FontSize: fontSize}
+func gridMetrics(specs ...metricSpec) []metric {
+	metrics := make([]metric, 0, len(specs))
+	for i, spec := range specs {
+		x := 20 + (i%3)*124
+		rowOffset := (i / 3) * 58
+		metrics = append(metrics, newMetric(x, 70+rowOffset, 100+rowOffset, 110,
+			spec.Label, spec.Icon, count(spec.Count), 24))
+	}
+	return metrics
+}
+
+func newMetric(x, labelY, valueY, width int, label, icon, value string, fontSize int) metric {
+	m := metric{
+		X: x, LabelX: x, LabelY: labelY, ValueY: valueY,
+		Label: label, Icon: icon, Value: value, FontSize: fontSize,
+	}
 	if icon != "" {
 		m.LabelX += 20
 	}

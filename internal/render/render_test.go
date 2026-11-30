@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,10 +28,17 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 		t.Fatalf("expected six files after each render, got %d and %d", len(first), len(second))
 	}
 	for _, palette := range themes {
-		for _, card := range []struct{ name, title, viewBox string }{
-			{"overview", "GitHub Overview", "0 0 392 180"},
-			{"contributions", "Contributions", "0 0 392 180"},
-			{"activity", "Contribution Activity", "0 0 800 280"},
+		for _, card := range []struct {
+			name, title, viewBox, footer string
+			labels                       []string
+		}{
+			{"overview", "GitHub Overview", "0 0 392 200", "Account overview · Visible data",
+				[]string{"Stars earned", "Forks received", "Followers", "Public repos", "Pull requests", "Issues"}},
+			{"contributions", "Contributions", "0 0 392 200",
+				window.Start.Format(time.DateOnly) + " – " + window.End.Format(time.DateOnly) + " UTC",
+				[]string{"Commits", "Pull requests", "Code reviews", "Repos committed", "Issues opened", "Repos created"}},
+			{"activity", "Contribution Activity", "0 0 800 300", "",
+				[]string{"Total contributions", "Active days", "Weekly average", "Peak week"}},
 		} {
 			name := card.name + "-" + palette.Name + ".svg"
 			t.Run(name, func(t *testing.T) {
@@ -43,10 +51,17 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 					tree.LabelledBy != tree.Title.ID+" "+tree.Description.ID {
 					t.Errorf("unexpected accessibility metadata or dimensions: %+v", tree)
 				}
-				if tree.Border.Width != "2" || tree.Border.Color != palette.Border {
+				if tree.Border.Width != "1" || tree.Border.Radius != "8" || tree.Border.Color != palette.Border {
 					t.Errorf("unexpected card border: %+v", tree.Border)
 				}
-				for _, color := range []string{palette.Background, palette.Border, palette.Text, palette.Muted, palette.Accent} {
+				colors := []string{palette.Background, palette.Border, palette.Text, palette.Muted, palette.HeadingIcon}
+				if card.name == "activity" {
+					colors = append(colors, palette.ChartLeft, palette.ChartMiddle, palette.ChartRight,
+						palette.Area, palette.Peak, palette.Average, palette.Grid)
+				} else {
+					colors = append(colors, palette.MetricIcon)
+				}
+				for _, color := range colors {
 					if !bytes.Contains(doc, []byte(color)) {
 						t.Errorf("missing %s color %s", palette.Name, color)
 					}
@@ -54,16 +69,35 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 				if !strings.Contains(tree.Description.Text, "Sample data") || !bytes.Contains(doc, []byte(">Sample data</text>")) {
 					t.Error("SVG fixture label is not exposed both visually and in the description")
 				}
-				if card.name == "contributions" {
-					period := window.Start.Format(time.DateOnly) + " – " + window.End.Format(time.DateOnly) + " UTC"
-					found := false
-					for _, text := range tree.Texts {
-						if text.Text == period && text.X == "372" && text.Y == "33" && text.Anchor == "end" {
-							found = true
+				var labels []string
+				footerFound := false
+				for _, text := range tree.Texts {
+					if slices.Contains(card.labels, text.Text) {
+						labels = append(labels, text.Text)
+					}
+					if text.Text == card.footer && text.X == "20" && text.Y == "185" {
+						footerFound = true
+					}
+				}
+				if !slices.Equal(labels, card.labels) {
+					t.Errorf("metric labels in order = %v, want %v", labels, card.labels)
+				}
+				if card.footer != "" && !footerFound {
+					t.Error("expected footer is missing")
+				}
+				if !bytes.Contains(doc, []byte("font-variant-numeric: tabular-nums")) {
+					t.Error("missing tabular numerals")
+				}
+				if card.name == "activity" {
+					for _, id := range []string{"activity-line", "activity-area"} {
+						if !bytes.Contains(doc, []byte(`id="`+id+`"`)) {
+							t.Errorf("missing %s gradient", id)
 						}
 					}
-					if !found {
-						t.Error("statistical period is missing from the top-right corner")
+					for _, stop := range []string{"0%", "55%", "100%"} {
+						if !bytes.Contains(doc, []byte(`offset="`+stop+`"`)) {
+							t.Errorf("missing chart stop %s", stop)
+						}
 					}
 				}
 			})
@@ -110,6 +144,13 @@ func TestActivityRendersKnownZerosAtBaseline(t *testing.T) {
 	if graph.Partial == nil || graph.Partial.X != coordinate(chartLeft) || graph.Partial.Y != coordinate(chartBottom) {
 		t.Errorf("zero partial bucket must be separate at the baseline, got %+v", graph.Partial)
 	}
+	if graph.Peak == nil || graph.Peak.Value != "0" || graph.Peak.Point.X != coordinate(chartRight) ||
+		graph.Peak.Point.Y != coordinate(chartBottom) || graph.Peak.Anchor != "end" {
+		t.Errorf("known zero peak must mark the latest full week with an inward label, got %+v", graph.Peak)
+	}
+	if graph.AverageY != coordinate(chartBottom) {
+		t.Errorf("known zero average should lie on the baseline, got %s", graph.AverageY)
+	}
 	if len(graph.Segments) != 1 || strings.Count(graph.Segments[0].Line, " L ") != 51 ||
 		!strings.HasSuffix(graph.Segments[0].Line, coordinate(chartRight)+" "+coordinate(chartBottom)) {
 		t.Errorf("expected a straight baseline for 52 full weeks, got %+v", graph.Segments)
@@ -139,12 +180,20 @@ func TestActivityDoesNotBridgeMissingWeeks(t *testing.T) {
 	if strings.Contains(graph.Segments[0].Line, " C ") || strings.Contains(graph.Segments[1].Line, " C ") {
 		t.Error("contribution lines must have straight segments")
 	}
+	files, err := All(report, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc := files["activity-light.svg"]; bytes.Contains(doc, []byte(`stroke-dasharray="4 4"`)) ||
+		bytes.Count(doc, []byte(">Weekly average</text>")) != 1 || bytes.Contains(doc, []byte("<title>Peak week:")) {
+		t.Error("unavailable averages and peak must omit reference lines, legends and markers")
+	}
 
 	unavailable, err := stats.Build(window, stats.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := All(unavailable, true)
+	files, err = All(unavailable, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,9 +203,68 @@ func TestActivityDoesNotBridgeMissingWeeks(t *testing.T) {
 	}
 }
 
+func TestActivityPlotsExactAverageAndPeak(t *testing.T) {
+	window := stats.WindowEnding(time.Date(2025, 1, 10, 0, 0, 0, 0, time.UTC))
+	report := buildReport(t, window, amount(12), map[int]*int64{1: amount(4), 10: amount(4), 364: amount(4)})
+	graph := newChart(report)
+	if graph.AverageY != "231.52" {
+		t.Errorf("average y = %s, want 231.52 based on the unrounded weekly average", graph.AverageY)
+	}
+	if graph.Peak == nil || graph.Peak.Value != "4" || graph.Peak.Point.Y != coordinate(chartTop) || graph.Peak.ValueY != "100.00" {
+		t.Errorf("peak week needs an inline annotation with room above the chart, got %+v", graph.Peak)
+	}
+	files, err := All(report, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := files["activity-light.svg"]
+	for _, fragment := range []string{`d="M 66 231.52 H 779"`, `stroke-dasharray="4 4"`, ">Weekly contributions</text>",
+		"Weekly average: 0.2", "Peak week spans 2025-01-04 – 2025-01-10 UTC", "Peak week: 2025-01-04 – 2025-01-10 UTC: 4 contributions"} {
+		if !bytes.Contains(doc, []byte(fragment)) {
+			t.Errorf("rendered activity is missing %q", fragment)
+		}
+	}
+	if bytes.Count(doc, []byte(">Weekly average</text>")) != 2 {
+		t.Error("known average must appear in both summary and legend")
+	}
+}
+
+func TestActivityWithOnlyPartialDataOmitsWeeklyLegend(t *testing.T) {
+	window := stats.WindowEnding(time.Date(2025, 1, 10, 0, 0, 0, 0, time.UTC))
+	report, err := stats.Build(window, stats.Input{
+		Days: []stats.Day{{Date: window.Start.Format(time.DateOnly), Count: amount(5)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := All(report, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := files["activity-light.svg"]
+	if !bytes.Contains(doc, []byte("5 contributions (partial bucket)")) ||
+		bytes.Contains(doc, []byte(">Weekly contributions</text>")) ||
+		bytes.Contains(doc, []byte(`stroke-dasharray="4 4"`)) {
+		t.Error("an isolated first-day count should not display a weekly-data legend")
+	}
+}
+
+func TestActivityScaleIncludesAverageBeyondBucketMaximum(t *testing.T) {
+	window := stats.WindowEnding(time.Date(2025, 1, 10, 0, 0, 0, 0, time.UTC))
+	counts := make(map[int]*int64)
+	for day := 0; day < 365; day += 7 {
+		counts[day] = amount(1)
+	}
+	report := buildReport(t, window, amount(53), counts)
+	graph := newChart(report)
+	if got := graph.Ticks[len(graph.Ticks)-1].Label; got != "2" {
+		t.Errorf("upper axis tick = %s, want 2 to fit the average of the 53 plotted buckets", got)
+	}
+}
+
 func TestLargePeaksHaveFiniteScaleAndDistinctLabels(t *testing.T) {
 	for _, peak := range []int64{1, 9, 37, 310, 7_588, 1_234_000_000, 2e18, math.MaxInt64} {
-		step, intervals := chartScale(peak)
+		step, intervals := chartScale(float64(peak))
 		maximum := step * float64(intervals)
 		if maximum < float64(peak) || math.IsNaN(maximum) || math.IsInf(maximum, 0) || intervals < 1 || intervals > 4 {
 			t.Errorf("scale for %d does not cover peak: %f × %d", peak, step, intervals)
@@ -198,8 +306,9 @@ type structuralSVG struct {
 	Title       namedText `xml:"title"`
 	Description namedText `xml:"desc"`
 	Border      struct {
-		Width string `xml:"stroke-width,attr"`
-		Color string `xml:"stroke,attr"`
+		Width  string `xml:"stroke-width,attr"`
+		Color  string `xml:"stroke,attr"`
+		Radius string `xml:"rx,attr"`
 	} `xml:"rect"`
 	Texts []struct {
 		Text   string `xml:",chardata"`

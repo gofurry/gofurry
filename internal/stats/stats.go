@@ -37,14 +37,20 @@ func utcDate(value time.Time) time.Time {
 // Input contains the aggregate counters and daily counts supplied by the source.
 // A nil counter or day count represents unavailable data.
 type Input struct {
-	Stars         *int64 `json:"stars"`
-	PullRequests  *int64 `json:"pullRequests"`
-	Issues        *int64 `json:"issues"`
-	Commits       *int64 `json:"commits"`
-	Repositories  *int64 `json:"repositories"`
-	CodeReviews   *int64 `json:"codeReviews"`
-	CalendarTotal *int64 `json:"calendarTotal"`
-	Days          []Day  `json:"days"`
+	Stars                   *int64 `json:"stars"`
+	Forks                   *int64 `json:"forks"`
+	Followers               *int64 `json:"followers"`
+	PublicRepos             *int64 `json:"publicRepos"`
+	PullRequests            *int64 `json:"pullRequests"`
+	Issues                  *int64 `json:"issues"`
+	Commits                 *int64 `json:"commits"`
+	ContributedPullRequests *int64 `json:"contributedPullRequests"`
+	CodeReviews             *int64 `json:"codeReviews"`
+	Repositories            *int64 `json:"repositories"`
+	OpenedIssues            *int64 `json:"openedIssues"`
+	CreatedRepos            *int64 `json:"createdRepos"`
+	CalendarTotal           *int64 `json:"calendarTotal"`
+	Days                    []Day  `json:"days"`
 }
 
 type Day struct {
@@ -53,14 +59,20 @@ type Day struct {
 }
 
 type Report struct {
-	Window       Window
-	Stars        *int64
-	PullRequests *int64
-	Issues       *int64
-	Commits      *int64
-	Repositories *int64
-	CodeReviews  *int64
-	Activity     Activity
+	Window                  Window
+	Stars                   *int64
+	Forks                   *int64
+	Followers               *int64
+	PublicRepos             *int64
+	PullRequests            *int64
+	Issues                  *int64
+	Commits                 *int64
+	ContributedPullRequests *int64
+	CodeReviews             *int64
+	Repositories            *int64
+	OpenedIssues            *int64
+	CreatedRepos            *int64
+	Activity                Activity
 }
 
 type ActivityStatus string
@@ -78,6 +90,10 @@ type Activity struct {
 	WeeklyAverage *float64
 	Buckets       []Bucket
 	Status        ActivityStatus
+
+	// PeakWeek is the latest full bucket with the highest count. It is nil if
+	// any full bucket is unavailable or the API total contradicts the counts.
+	PeakWeek *Bucket
 }
 
 // Bucket covers consecutive calendar days. The first bucket contains only
@@ -102,11 +118,17 @@ func Build(window Window, input Input) (Report, error) {
 		value *int64
 	}{
 		{"stars", input.Stars},
+		{"forks", input.Forks},
+		{"followers", input.Followers},
+		{"public repositories", input.PublicRepos},
 		{"pull requests", input.PullRequests},
 		{"issues", input.Issues},
 		{"commits", input.Commits},
-		{"repositories", input.Repositories},
+		{"contributed pull requests", input.ContributedPullRequests},
 		{"code reviews", input.CodeReviews},
+		{"repositories with commits", input.Repositories},
+		{"opened issues", input.OpenedIssues},
+		{"created repositories", input.CreatedRepos},
 		{"calendar total", input.CalendarTotal},
 	} {
 		if metric.value != nil && *metric.value < 0 {
@@ -119,14 +141,20 @@ func Build(window Window, input Input) (Report, error) {
 		return Report{}, err
 	}
 	return Report{
-		Window:       window,
-		Stars:        input.Stars,
-		PullRequests: input.PullRequests,
-		Issues:       input.Issues,
-		Commits:      input.Commits,
-		Repositories: input.Repositories,
-		CodeReviews:  input.CodeReviews,
-		Activity:     activity,
+		Window:                  window,
+		Stars:                   input.Stars,
+		Forks:                   input.Forks,
+		Followers:               input.Followers,
+		PublicRepos:             input.PublicRepos,
+		PullRequests:            input.PullRequests,
+		Issues:                  input.Issues,
+		Commits:                 input.Commits,
+		ContributedPullRequests: input.ContributedPullRequests,
+		CodeReviews:             input.CodeReviews,
+		Repositories:            input.Repositories,
+		OpenedIssues:            input.OpenedIssues,
+		CreatedRepos:            input.CreatedRepos,
+		Activity:                activity,
 	}, nil
 }
 
@@ -158,7 +186,8 @@ func buildActivity(window Window, days []Day, apiTotal *int64) (Activity, error)
 
 	activity := Activity{Status: ActivityComplete}
 	var total, activeDays int64
-	var missingDays int
+	var missingDays, completeWeeks int
+	var peakWeek *Bucket
 	for start := window.Start; !start.After(window.End); {
 		daysInBucket := weekDays
 		if start.Equal(window.Start) && windowDays%weekDays != 0 {
@@ -179,21 +208,35 @@ func buildActivity(window Window, days []Day, apiTotal *int64) (Activity, error)
 				continue
 			}
 			bucketTotal += *count
+			total += *count
 			if *count > 0 {
 				activeDays++
 			}
 		}
 		if bucketComplete {
 			bucket.Total = &bucketTotal
-			total += bucketTotal
+			if !bucket.Partial {
+				completeWeeks++
+				if peakWeek == nil || bucketTotal >= *peakWeek.Total {
+					peakWeek = &bucket
+				}
+			}
 		}
 		activity.Buckets = append(activity.Buckets, bucket)
 		start = bucket.End.AddDate(0, 0, 1)
 	}
 
+	if completeWeeks != windowDays/weekDays {
+		peakWeek = nil
+	}
 	switch {
 	case missingDays > 0:
 		activity.Status = ActivityMissingDays
+		// An unknown first day can affect the calendar total while leaving all
+		// full weeks known. The API total must still cover the observed counts.
+		if apiTotal == nil || *apiTotal >= total {
+			activity.PeakWeek = peakWeek
+		}
 		return activity, nil
 	case apiTotal == nil:
 		activity.Status = ActivityMissingTotal
@@ -208,5 +251,6 @@ func buildActivity(window Window, days []Day, apiTotal *int64) (Activity, error)
 	activity.Total = &total
 	activity.ActiveDays = &activeDays
 	activity.WeeklyAverage = &weeklyAverage
+	activity.PeakWeek = peakWeek
 	return activity, nil
 }

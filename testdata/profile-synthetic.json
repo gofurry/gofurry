@@ -2,11 +2,17 @@
   "end": "2026-11-30",
   "stats": {
     "stars": 1284,
+    "forks": 146,
+    "followers": 372,
+    "publicRepos": 41,
     "pullRequests": 361,
     "issues": 87,
     "commits": 624,
-    "repositories": 23,
+    "contributedPullRequests": 79,
     "codeReviews": 91,
+    "repositories": 23,
+    "openedIssues": 37,
+    "createdRepos": 9,
     "calendarTotal": 922,
     "days": [
       {"date": "2025-12-01", "count": 5},

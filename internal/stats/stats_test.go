@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -109,7 +110,58 @@ func TestActivityMissingDatesAndNullCounts(t *testing.T) {
 	if activity.Buckets[2].Total != nil || activity.Buckets[52].Total != nil {
 		t.Error("incomplete weeks should have no total")
 	}
+	if activity.PeakWeek != nil {
+		t.Error("a missing full week should suppress the peak")
+	}
 	assertCount(t, "complete zero week", activity.Buckets[1].Total, 0)
+}
+
+func TestPeakWeekUsesOnlyCompleteSevenDayBuckets(t *testing.T) {
+	window := WindowEnding(time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC))
+	days := zeroDays(window)
+	days[0].Count = intValue(100)
+	days[1].Count = intValue(20)
+	days[8].Count = intValue(7)
+	days[14].Count = intValue(13)
+	report, err := Build(window, Input{Days: days, CalendarTotal: intValue(140)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The one-day bucket beats both full weeks. The later full week wins
+	// the tie, regardless of the spread of contributions over its days.
+	assertPeak(t, report.Activity.PeakWeek, window.Start.AddDate(0, 0, 14), 20)
+}
+
+func TestPeakWeekWithMissingInitialPartial(t *testing.T) {
+	window := WindowEnding(time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC))
+	days := zeroDays(window)
+	days[364].Count = intValue(math.MaxInt64)
+	days = days[1:]
+	for _, test := range []struct {
+		name  string
+		total *int64
+		known bool
+	}{
+		{"consistent API total", intValue(math.MaxInt64), true},
+		{"missing API total", nil, true},
+		{"impossibly low API total", intValue(math.MaxInt64 - 1), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			report, err := Build(window, Input{Days: days, CalendarTotal: test.total})
+			if err != nil {
+				t.Fatal(err)
+			}
+			activity := report.Activity
+			if activity.Status != ActivityMissingDays || activity.Total != nil || activity.Buckets[0].Total != nil {
+				t.Error("missing partial should leave the first bucket and calendar total unavailable")
+			}
+			if test.known {
+				assertPeak(t, activity.PeakWeek, window.End, math.MaxInt64)
+			} else if activity.PeakWeek != nil {
+				t.Error("API total smaller than known full weeks should suppress peak")
+			}
+		})
+	}
 }
 
 func TestCalendarTotalChecks(t *testing.T) {
@@ -154,7 +206,7 @@ func TestCalendarTotalChecks(t *testing.T) {
 				assertCount(t, "zero bucket", bucket.Total, 0)
 			}
 			if test.status == ActivityTotalMismatch {
-				if activity.Total != nil || activity.ActiveDays != nil || activity.WeeklyAverage != nil {
+				if activity.Total != nil || activity.ActiveDays != nil || activity.WeeklyAverage != nil || activity.PeakWeek != nil {
 					t.Error("mismatched calendar total should suppress summary metrics")
 				}
 				return
@@ -164,7 +216,44 @@ func TestCalendarTotalChecks(t *testing.T) {
 			if activity.WeeklyAverage == nil || *activity.WeeklyAverage != 0 {
 				t.Error("complete zero days should produce a known zero average")
 			}
+			assertPeak(t, activity.PeakWeek, window.End, 0)
 		})
+	}
+}
+
+func TestExtendedCountersKeepIndependentValues(t *testing.T) {
+	window := WindowEnding(time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC))
+	var input Input
+	decoder := json.NewDecoder(strings.NewReader(`{
+		"forks": 1500,
+		"followers": 0,
+		"publicRepos": 28,
+		"pullRequests": 200,
+		"issues": 87,
+		"contributedPullRequests": 41,
+		"repositories": 7,
+		"openedIssues": 16,
+		"createdRepos": 3
+	}`))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Build(window, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertCount(t, "forks", report.Forks, 1500)
+	assertCount(t, "followers", report.Followers, 0)
+	assertCount(t, "public repositories", report.PublicRepos, 28)
+	assertCount(t, "pull requests", report.PullRequests, 200)
+	assertCount(t, "issues", report.Issues, 87)
+	assertCount(t, "contributed pull requests", report.ContributedPullRequests, 41)
+	assertCount(t, "repositories with commits", report.Repositories, 7)
+	assertCount(t, "opened issues", report.OpenedIssues, 16)
+	assertCount(t, "created repositories", report.CreatedRepos, 3)
+	if report.Commits != nil || report.CodeReviews != nil {
+		t.Error("omitted contribution counters should remain unavailable")
 	}
 }
 
@@ -179,6 +268,12 @@ func TestBuildRejectsMalformedInputs(t *testing.T) {
 		{"malformed date", "invalid calendar date", Input{Days: []Day{{"2023-02-29", intValue(0)}}}},
 		{"negative day", "negative calendar count", Input{Days: []Day{{date, intValue(-1)}}}},
 		{"negative metric", "stars cannot be negative", Input{Stars: intValue(-1)}},
+		{"negative forks", "forks cannot be negative", Input{Forks: intValue(-1)}},
+		{"negative followers", "followers cannot be negative", Input{Followers: intValue(-1)}},
+		{"negative public repositories", "public repositories cannot be negative", Input{PublicRepos: intValue(-1)}},
+		{"negative contributed pull requests", "contributed pull requests cannot be negative", Input{ContributedPullRequests: intValue(-1)}},
+		{"negative opened issues", "opened issues cannot be negative", Input{OpenedIssues: intValue(-1)}},
+		{"negative created repositories", "created repositories cannot be negative", Input{CreatedRepos: intValue(-1)}},
 		{"negative API total", "calendar total cannot be negative", Input{CalendarTotal: intValue(-1)}},
 		{"overflow", "overflows", Input{Days: []Day{
 			{date, intValue(math.MaxInt64)}, {window.End.Format(time.DateOnly), intValue(1)},
@@ -217,4 +312,15 @@ func assertCount(t *testing.T, label string, count *int64, want int64) {
 	if *count != want {
 		t.Errorf("%s = %d, want %d", label, *count, want)
 	}
+}
+
+func assertPeak(t *testing.T, peak *Bucket, end time.Time, total int64) {
+	t.Helper()
+	if peak == nil {
+		t.Fatal("peak week is unavailable")
+	}
+	if peak.Partial || peak.End != end || peak.Start != end.AddDate(0, 0, -6) {
+		t.Errorf("peak = %+v, want seven full days ending %s", peak, end.Format(time.DateOnly))
+	}
+	assertCount(t, "peak total", peak.Total, total)
 }

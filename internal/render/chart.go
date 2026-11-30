@@ -13,8 +13,8 @@ import (
 const (
 	chartLeft   = 66.0
 	chartRight  = 779.0
-	chartTop    = 105.0
-	chartBottom = 225.0
+	chartTop    = 109.0
+	chartBottom = 239.0
 )
 
 type axisTick struct {
@@ -23,6 +23,11 @@ type axisTick struct {
 
 type point struct {
 	X, Y, Label string
+}
+
+type peakMarker struct {
+	Point                         point
+	Value, ValueX, ValueY, Anchor string
 }
 
 type segment struct {
@@ -34,18 +39,24 @@ type chart struct {
 	Segments          []segment
 	Markers           []point
 	Partial           *point
+	Peak              *peakMarker
+	AverageY          string
 	Note, Description string
 }
 
 func newChart(report stats.Report) chart {
 	var chart chart
-	hasData := false
-	var peak int64
+	average := report.Activity.WeeklyAverage
+	hasData := average != nil
+	var maximum float64
+	if average != nil {
+		maximum = *average
+	}
 	partialDays := 0
 	for _, bucket := range report.Activity.Buckets {
 		if bucket.Total != nil {
 			hasData = true
-			peak = max(peak, *bucket.Total)
+			maximum = max(maximum, float64(*bucket.Total))
 		}
 		if bucket.Partial {
 			partialDays = int(bucket.End.Sub(bucket.Start)/(24*time.Hour)) + 1
@@ -57,13 +68,19 @@ func newChart(report stats.Report) chart {
 		return chart
 	}
 
-	step, intervals := chartScale(peak)
+	step, intervals := chartScale(maximum)
 	ceiling := step * float64(intervals)
 	for i := 0; i <= intervals; i++ {
 		value := step * float64(i)
 		chart.Ticks = append(chart.Ticks, axisTick{coordinate(chartY(value, ceiling)), tickLabel(value)})
 	}
 	chart.Months = monthTicks(report.Window)
+	if average != nil {
+		chart.AverageY = coordinate(chartY(*average, ceiling))
+	}
+	if peak := report.Activity.PeakWeek; peak != nil && peak.Total != nil {
+		chart.Peak = makePeakMarker(*peak, report.Window, ceiling)
+	}
 
 	var points []point
 	finishSegment := func() {
@@ -82,15 +99,7 @@ func newChart(report stats.Report) chart {
 			finishSegment()
 			continue
 		}
-		dates := bucket.Start.Format(time.DateOnly)
-		if !bucket.Start.Equal(bucket.End) {
-			dates += " – " + bucket.End.Format(time.DateOnly)
-		}
-		p := point{
-			X:     coordinate(chartX(bucket.End, report.Window)),
-			Y:     coordinate(chartY(float64(*bucket.Total), ceiling)),
-			Label: fmt.Sprintf("%s UTC: %s contributions", dates, count(bucket.Total)),
-		}
+		p := bucketPoint(bucket, report.Window, ceiling)
 		if bucket.Partial {
 			chart.Partial = &p
 			continue
@@ -99,6 +108,38 @@ func newChart(report stats.Report) chart {
 	}
 	finishSegment()
 	return chart
+}
+
+func bucketDates(bucket stats.Bucket) string {
+	dates := bucket.Start.Format(time.DateOnly)
+	if !bucket.Start.Equal(bucket.End) {
+		dates += " – " + bucket.End.Format(time.DateOnly)
+	}
+	return dates
+}
+
+func bucketPoint(bucket stats.Bucket, window stats.Window, ceiling float64) point {
+	return point{
+		X:     coordinate(chartX(bucket.End, window)),
+		Y:     coordinate(chartY(float64(*bucket.Total), ceiling)),
+		Label: fmt.Sprintf("%s UTC: %s contributions", bucketDates(bucket), count(bucket.Total)),
+	}
+}
+
+func makePeakMarker(bucket stats.Bucket, window stats.Window, ceiling float64) *peakMarker {
+	p := bucketPoint(bucket, window, ceiling)
+	value := count(bucket.Total)
+	x := chartX(bucket.End, window)
+	y := chartY(float64(*bucket.Total), ceiling)
+	valueX, anchor := x, "middle"
+	halfWidth := float64(len(value)) * 3.5
+	switch {
+	case x-halfWidth < chartLeft:
+		valueX, anchor = x+8, "start"
+	case x+halfWidth > chartRight:
+		valueX, anchor = x-8, "end"
+	}
+	return &peakMarker{Point: p, Value: value, ValueX: coordinate(valueX), ValueY: coordinate(y - 9), Anchor: anchor}
 }
 
 func chartNotes(status stats.ActivityStatus, partialDays int, hasData bool) (string, string) {
@@ -132,8 +173,8 @@ func chartNotes(status stats.ActivityStatus, partialDays int, hasData bool) (str
 }
 
 // chartScale chooses a whole-number step of 1, 2, 5, or 10 at a power of ten.
-func chartScale(peak int64) (float64, int) {
-	maximum := float64(max(1, peak))
+func chartScale(peak float64) (float64, int) {
+	maximum := max(1, peak)
 	target := math.Ceil(maximum / 4)
 	magnitude := math.Pow10(int(math.Floor(math.Log10(target))))
 	step := magnitude

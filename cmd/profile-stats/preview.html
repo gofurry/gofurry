@@ -19,10 +19,13 @@
     img { display: block; width: 100%; height: auto; }
     .activity { grid-column: 1 / -1; }
     .chart-hint { display: none; }
-    @media (max-width: 520px) {
+    @media (max-width: 720px) {
       .cards { grid-template-columns: minmax(0, 1fr); }
+      .cards > img { max-width: 392px; justify-self: center; }
+    }
+    @media (width < 652px) {
       .chart-hint { display: block; margin: 0 0 6px; font-size: 12px; color: #656d76; }
-      .dark .chart-hint { color: #7d8590; }
+      .dark .chart-hint { color: #8b949e; }
       .chart-scroll { overflow-x: auto; }
       .activity img { min-width: 620px; }
     }
@@ -37,22 +40,22 @@
     <section aria-labelledby="light">
       <h2 id="light" lang="en">Light</h2>
       <div class="cards" lang="en">
-        <img src="overview-light.svg" width="392" height="180" alt="GitHub Overview: stars earned, pull requests, issues">
-        <img src="contributions-light.svg" width="392" height="180" alt="Contributions: commits, repositories, code reviews">
+        <img src="overview-light.svg" width="392" height="200" alt="GitHub Overview: stars earned, forks received, followers, public repos, pull requests, and issues">
+        <img src="contributions-light.svg" width="392" height="200" alt="Contributions: commits, pull requests, code reviews, repos committed, issues opened, and repos created">
         <div class="activity">
           <p class="chart-hint" lang="zh-CN">横向滚动查看完整趋势图</p>
-          <div class="chart-scroll" tabindex="0" role="region" aria-label="Contribution Activity chart"><img src="activity-light.svg" width="800" height="280" alt="Contribution Activity: totals, active days, weekly average, and weekly chart"></div>
+          <div class="chart-scroll" tabindex="0" role="region" aria-label="Contribution Activity chart"><img src="activity-light.svg" width="800" height="300" alt="Contribution Activity: total contributions, active days, weekly average, peak week, and weekly chart"></div>
         </div>
       </div>
     </section>
     <section class="dark" aria-labelledby="dark">
       <h2 id="dark" lang="en">Dark</h2>
       <div class="cards" lang="en">
-        <img src="overview-dark.svg" width="392" height="180" alt="GitHub Overview: stars earned, pull requests, issues">
-        <img src="contributions-dark.svg" width="392" height="180" alt="Contributions: commits, repositories, code reviews">
+        <img src="overview-dark.svg" width="392" height="200" alt="GitHub Overview: stars earned, forks received, followers, public repos, pull requests, and issues">
+        <img src="contributions-dark.svg" width="392" height="200" alt="Contributions: commits, pull requests, code reviews, repos committed, issues opened, and repos created">
         <div class="activity">
           <p class="chart-hint" lang="zh-CN">横向滚动查看完整趋势图</p>
-          <div class="chart-scroll" tabindex="0" role="region" aria-label="Contribution Activity chart"><img src="activity-dark.svg" width="800" height="280" alt="Contribution Activity: totals, active days, weekly average, and weekly chart"></div>
+          <div class="chart-scroll" tabindex="0" role="region" aria-label="Contribution Activity chart"><img src="activity-dark.svg" width="800" height="300" alt="Contribution Activity: total contributions, active days, weekly average, peak week, and weekly chart"></div>
         </div>
       </div>
     </section>

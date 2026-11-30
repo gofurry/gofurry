@@ -37,7 +37,7 @@ func testWindow() stats.Window {
 	}
 }
 
-func TestFetchProfileAndAllStarPages(t *testing.T) {
+func TestFetchProfileAndAllRepositoryPages(t *testing.T) {
 	var pages atomic.Int32
 	client := clientFor(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer synthetic-credential" {
@@ -57,9 +57,17 @@ func TestFetchProfileAndAllStarPages(t *testing.T) {
 			w.Header().Set("X-OAuth-Scopes", "public_repo")
 			fmt.Fprint(w, credentialFixture)
 		case 2:
-			if !strings.Contains(request.Query, "pullRequests(first: 1) { totalCount }") ||
-				!strings.Contains(request.Query, "issues(first: 1) { totalCount }") {
-				t.Error("lifetime counts must use the user connections")
+			for _, field := range []string{
+				"pullRequests(first: 1) { totalCount }",
+				"issues(first: 1) { totalCount }",
+				"followers(first: 1) { totalCount }",
+				"totalPullRequestContributions",
+				"totalIssueContributions",
+				"totalRepositoryContributions",
+			} {
+				if !strings.Contains(request.Query, field) {
+					t.Errorf("profile query missing %q", field)
+				}
 			}
 			verifyRepositoryFilters(t, request.Query)
 			want := map[string]string{"login": "Sample", "from": "2024-03-01T00:00:00Z", "to": "2025-02-28T23:59:59.999999999Z"}
@@ -69,17 +77,18 @@ func TestFetchProfileAndAllStarPages(t *testing.T) {
 				}
 			}
 			fmt.Fprint(w, `{"data":{"user":{"login":"sample",
-				"pullRequests":{"totalCount":21},"issues":{"totalCount":0},
+				"pullRequests":{"totalCount":21},"issues":{"totalCount":0},"followers":{"totalCount":83},
 				"contributionsCollection":{"totalCommitContributions":17,
 					"totalRepositoriesWithContributedCommits":3,"totalPullRequestReviewContributions":11,
+					"totalPullRequestContributions":7,"totalIssueContributions":0,"totalRepositoryContributions":2,
 					"contributionCalendar":{"totalContributions":12,"weeks":[
 						{"contributionDays":[{"date":"2024-03-01","contributionCount":0}]},
 						{"contributionDays":[{"date":"2024-03-02","contributionCount":12}]}
 					]}},
 				"repositories":{"totalCount":5,"pageInfo":{"hasNextPage":true,"endCursor":"next-page"},"nodes":[
-					{"id":"1","visibility":"PUBLIC","isFork":false,"owner":{"login":"sample"},"stargazerCount":42},
-					{"id":"2","visibility":"PUBLIC","isFork":true,"owner":{"login":"sample"},"stargazerCount":99},
-					{"id":"3","visibility":"PUBLIC","isFork":false,"owner":{"login":"organization"},"stargazerCount":99}
+					{"id":"1","visibility":"PUBLIC","isFork":false,"owner":{"login":"sample"},"stargazerCount":42,"forkCount":13},
+					{"id":"2","visibility":"PUBLIC","isFork":true,"owner":{"login":"sample"},"stargazerCount":99,"forkCount":99},
+					{"id":"3","visibility":"PUBLIC","isFork":false,"owner":{"login":"organization"},"stargazerCount":99,"forkCount":99}
 				]}}}}`)
 		case 3:
 			verifyRepositoryFilters(t, request.Query)
@@ -88,8 +97,8 @@ func TestFetchProfileAndAllStarPages(t *testing.T) {
 			}
 			fmt.Fprint(w, `{"data":{"user":{"login":"sample",
 				"repositories":{"totalCount":5,"pageInfo":{"hasNextPage":false},"nodes":[
-					{"id":"4","visibility":"PRIVATE","isFork":false,"owner":{"login":"sample"},"stargazerCount":99},
-					{"id":"5","visibility":"PUBLIC","isFork":false,"owner":{"login":"Sample"},"stargazerCount":8}
+					{"id":"4","visibility":"PRIVATE","isFork":false,"owner":{"login":"sample"},"stargazerCount":99,"forkCount":99},
+					{"id":"5","visibility":"PUBLIC","isFork":false,"isArchived":true,"owner":{"login":"Sample"},"stargazerCount":8,"forkCount":2}
 				]}}}}`)
 		default:
 			t.Error("unexpected extra request")
@@ -112,9 +121,15 @@ func TestFetchProfileAndAllStarPages(t *testing.T) {
 		{"stars", got.Stars, 50},
 		{"pull requests", got.PullRequests, 21},
 		{"issues", got.Issues, 0},
+		{"forks", got.Forks, 15},
+		{"followers", got.Followers, 83},
+		{"public repositories", got.PublicRepos, 2},
 		{"commits", got.Commits, 17},
 		{"repositories", got.Repositories, 3},
 		{"reviews", got.CodeReviews, 11},
+		{"contributed pull requests", got.ContributedPullRequests, 7},
+		{"opened issues", got.OpenedIssues, 0},
+		{"created repositories", got.CreatedRepos, 2},
 		{"calendar", got.CalendarTotal, 12},
 	}
 	for _, metric := range metrics {
@@ -130,30 +145,34 @@ func TestFetchProfileAndAllStarPages(t *testing.T) {
 
 func verifyRepositoryFilters(t *testing.T, query string) {
 	t.Helper()
-	for _, fragment := range []string{"ownerAffiliations: [OWNER]", "visibility: PUBLIC", "isFork: false", "stargazerCount"} {
+	for _, fragment := range []string{"ownerAffiliations: [OWNER]", "visibility: PUBLIC", "isFork: false", "stargazerCount", "forkCount"} {
 		if !strings.Contains(query, fragment) {
 			t.Errorf("query missing %q", fragment)
 		}
 	}
-	if strings.Contains(query, "starredRepositories") || strings.Contains(query, "nameWithOwner") {
+	if strings.Contains(query, "starredRepositories") || strings.Contains(query, "nameWithOwner") || strings.Contains(query, "isArchived:") {
 		t.Error("query includes fields outside the statistics contract")
 	}
 }
 
 func TestMissingValuesAndInvalidPagination(t *testing.T) {
 	for _, test := range []struct {
-		name  string
-		page  string
-		error string
-		stars bool
+		name        string
+		page        string
+		error       string
+		stars       int64
+		forks       int64
+		publicRepos int64
 	}{
-		{"empty repository list is zero", `{"totalCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]}`, "", true},
-		{"missing star count is unavailable", `{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"1","visibility":"PUBLIC","isFork":false,"owner":{"login":"sample"}}]}`, "", false},
-		{"missing code review and issues remain unavailable", `null`, "", false},
-		{"missing cursor", `{"totalCount":2,"pageInfo":{"hasNextPage":true},"nodes":[null]}`, "pagination did not advance", false},
-		{"truncated traversal", `{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[]}`, "fewer repositories", false},
-		{"duplicate repository", `{"totalCount":2,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"1"},{"id":"1"}]}`, "repeatedly returned", false},
-		{"missing pagination data", `{"totalCount":1,"nodes":[]}`, "page is incomplete", false},
+		{"empty repository list is zero", `{"totalCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]}`, "", 0, 0, 0},
+		{"missing star count is unavailable", `{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"1","visibility":"PUBLIC","isFork":false,"owner":{"login":"sample"},"forkCount":0}]}`, "", -1, 0, 1},
+		{"missing fork count is unavailable", `{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"1","visibility":"PUBLIC","isFork":false,"owner":{"login":"sample"},"stargazerCount":0}]}`, "", 0, -1, 1},
+		{"unknown eligibility makes repository totals unavailable", `{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"1","isFork":false,"owner":{"login":"sample"},"stargazerCount":0,"forkCount":0}]}`, "", -1, -1, -1},
+		{"missing repository connection", `null`, "", -1, -1, -1},
+		{"missing cursor", `{"totalCount":2,"pageInfo":{"hasNextPage":true},"nodes":[null]}`, "pagination did not advance", -1, -1, -1},
+		{"truncated traversal", `{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[]}`, "fewer repositories", -1, -1, -1},
+		{"duplicate repository", `{"totalCount":2,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"1"},{"id":"1"}]}`, "repeatedly returned", -1, -1, -1},
+		{"missing pagination data", `{"totalCount":1,"nodes":[]}`, "page is incomplete", -1, -1, -1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			client := clientFor(t, func(w http.ResponseWriter, r *http.Request) {
@@ -178,14 +197,26 @@ func TestMissingValuesAndInvalidPagination(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if test.stars {
-				if got.Stars == nil || *got.Stars != 0 {
-					t.Error("empty repository list should have zero stars")
+			for _, metric := range []struct {
+				name string
+				got  *int64
+				want int64
+			}{
+				{"stars", got.Stars, test.stars},
+				{"forks", got.Forks, test.forks},
+				{"public repositories", got.PublicRepos, test.publicRepos},
+			} {
+				if metric.want == -1 {
+					if metric.got != nil {
+						t.Errorf("%s should be unavailable, got %d", metric.name, *metric.got)
+					}
+				} else if metric.got == nil || *metric.got != metric.want {
+					t.Errorf("incorrect %s, want %d", metric.name, metric.want)
 				}
-			} else if got.Stars != nil {
-				t.Error("incomplete repository data must not become zero")
 			}
-			if got.Issues != nil || got.CodeReviews != nil || got.CalendarTotal != nil || len(got.Days) != 1 || got.Days[0].Count != nil {
+			if got.Issues != nil || got.CodeReviews != nil || got.CalendarTotal != nil ||
+				got.Followers != nil || got.ContributedPullRequests != nil || got.OpenedIssues != nil || got.CreatedRepos != nil ||
+				len(got.Days) != 1 || got.Days[0].Count != nil {
 				t.Errorf("missing field became a value: %+v", got)
 			}
 		})

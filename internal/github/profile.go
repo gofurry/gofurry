@@ -16,7 +16,7 @@ const preflightQuery = `query CredentialCheck { rateLimit { remaining } }`
 const repositorySelection = `
 	totalCount
 	pageInfo { hasNextPage endCursor }
-	nodes { id visibility isFork owner { login } stargazerCount }
+	nodes { id visibility isFork owner { login } stargazerCount forkCount }
 `
 
 const profileQuery = `query Profile($login: String!, $from: DateTime!, $to: DateTime!) {
@@ -24,10 +24,14 @@ const profileQuery = `query Profile($login: String!, $from: DateTime!, $to: Date
 		login
 		pullRequests(first: 1) { totalCount }
 		issues(first: 1) { totalCount }
+		followers(first: 1) { totalCount }
 		contributionsCollection(from: $from, to: $to) {
 			totalCommitContributions
 			totalRepositoriesWithContributedCommits
 			totalPullRequestReviewContributions
+			totalPullRequestContributions
+			totalIssueContributions
+			totalRepositoryContributions
 			contributionCalendar {
 				totalContributions
 				weeks { contributionDays { date contributionCount } }
@@ -54,6 +58,7 @@ type repository struct {
 	IsFork         *bool
 	Owner          *struct{ Login string }
 	StargazerCount *int64
+	ForkCount      *int64
 }
 
 type repositories struct {
@@ -72,11 +77,15 @@ type profileResponse struct {
 		Login                   string
 		PullRequests            count
 		Issues                  count
+		Followers               count
 		Repositories            *repositories
 		ContributionsCollection struct {
 			TotalCommitContributions                *int64
 			TotalRepositoriesWithContributedCommits *int64
 			TotalPullRequestReviewContributions     *int64
+			TotalPullRequestContributions           *int64
+			TotalIssueContributions                 *int64
+			TotalRepositoryContributions            *int64
 			ContributionCalendar                    struct {
 				TotalContributions *int64
 				Weeks              []struct {
@@ -124,20 +133,26 @@ func (c *Client) Fetch(ctx context.Context, username string, window stats.Window
 	if user == nil || !strings.EqualFold(user.Login, username) {
 		return stats.Input{}, errors.New("GitHub GraphQL did not return the requested user")
 	}
-	stars, err := c.fetchStars(ctx, username, user.Repositories)
+	repos, err := c.fetchRepositoryTotals(ctx, username, user.Repositories)
 	if err != nil {
 		return stats.Input{}, err
 	}
 	contributions := user.ContributionsCollection
 	calendar := contributions.ContributionCalendar
 	input := stats.Input{
-		Stars:         stars,
-		PullRequests:  user.PullRequests.TotalCount,
-		Issues:        user.Issues.TotalCount,
-		Commits:       contributions.TotalCommitContributions,
-		Repositories:  contributions.TotalRepositoriesWithContributedCommits,
-		CodeReviews:   contributions.TotalPullRequestReviewContributions,
-		CalendarTotal: calendar.TotalContributions,
+		Stars:                   repos.stars,
+		PullRequests:            user.PullRequests.TotalCount,
+		Issues:                  user.Issues.TotalCount,
+		Forks:                   repos.forks,
+		Followers:               user.Followers.TotalCount,
+		PublicRepos:             repos.publicRepos,
+		Commits:                 contributions.TotalCommitContributions,
+		Repositories:            contributions.TotalRepositoriesWithContributedCommits,
+		CodeReviews:             contributions.TotalPullRequestReviewContributions,
+		ContributedPullRequests: contributions.TotalPullRequestContributions,
+		OpenedIssues:            contributions.TotalIssueContributions,
+		CreatedRepos:            contributions.TotalRepositoryContributions,
+		CalendarTotal:           calendar.TotalContributions,
 	}
 	for _, week := range calendar.Weeks {
 		for _, day := range week.ContributionDays {
@@ -147,23 +162,31 @@ func (c *Client) Fetch(ctx context.Context, username string, window stats.Window
 	return input, nil
 }
 
-// fetchStars verifies traversal integrity before accepting a total. A missing node
-// or scalar makes Stars unavailable, even when there are other known contributions.
-func (c *Client) fetchStars(ctx context.Context, username string, page *repositories) (*int64, error) {
+type repositoryTotals struct {
+	stars       *int64
+	forks       *int64
+	publicRepos *int64
+}
+
+// fetchRepositoryTotals verifies traversal integrity and only returns totals
+// for metrics with complete inputs.
+func (c *Client) fetchRepositoryTotals(ctx context.Context, username string, page *repositories) (repositoryTotals, error) {
 	if page == nil {
-		return nil, nil
+		return repositoryTotals{}, nil
 	}
 	total := page.TotalCount
-	var received, stars int64
+	var received, stars, forks, publicRepos int64
 	complete := true
+	starsComplete := true
+	forksComplete := true
 	repoIDs := make(map[string]bool)
 	cursors := make(map[string]bool)
 	for {
 		if page == nil || page.Nodes == nil || page.PageInfo == nil || page.PageInfo.HasNextPage == nil {
-			return nil, errors.New("GitHub GraphQL repository page is incomplete")
+			return repositoryTotals{}, errors.New("GitHub GraphQL repository page is incomplete")
 		}
 		if total == nil || page.TotalCount == nil || *page.TotalCount != *total || *total < 0 {
-			return nil, errors.New("GitHub GraphQL repository count changed or is missing")
+			return repositoryTotals{}, errors.New("GitHub GraphQL repository count changed or is missing")
 		}
 		received += int64(len(page.Nodes))
 		for _, repo := range page.Nodes {
@@ -172,7 +195,7 @@ func (c *Client) fetchStars(ctx context.Context, username string, page *reposito
 				continue
 			}
 			if repoIDs[repo.ID] {
-				return nil, errors.New("GitHub GraphQL repeatedly returned a repository")
+				return repositoryTotals{}, errors.New("GitHub GraphQL repeatedly returned a repository")
 			}
 			repoIDs[repo.ID] = true
 			// Keep the ownership and public/non-fork filters even if the API
@@ -182,41 +205,58 @@ func (c *Client) fetchStars(ctx context.Context, username string, page *reposito
 				(repo.Owner != nil && repo.Owner.Login != "" && !strings.EqualFold(repo.Owner.Login, username)) {
 				continue
 			}
-			if repo.Visibility == "" || repo.IsFork == nil || repo.Owner == nil || repo.Owner.Login == "" ||
-				repo.StargazerCount == nil || *repo.StargazerCount < 0 {
+			if repo.Visibility == "" || repo.IsFork == nil || repo.Owner == nil || repo.Owner.Login == "" {
 				complete = false
 				continue
 			}
-			if *repo.StargazerCount > math.MaxInt64-stars {
-				return nil, errors.New("GitHub GraphQL star total exceeds the supported range")
+			publicRepos++
+			if repo.StargazerCount == nil || *repo.StargazerCount < 0 {
+				starsComplete = false
+			} else if *repo.StargazerCount > math.MaxInt64-stars {
+				return repositoryTotals{}, errors.New("GitHub GraphQL star total exceeds the supported range")
+			} else {
+				stars += *repo.StargazerCount
 			}
-			stars += *repo.StargazerCount
+			if repo.ForkCount == nil || *repo.ForkCount < 0 {
+				forksComplete = false
+			} else if *repo.ForkCount > math.MaxInt64-forks {
+				return repositoryTotals{}, errors.New("GitHub GraphQL fork total exceeds the supported range")
+			} else {
+				forks += *repo.ForkCount
+			}
 		}
 		if received > *total {
-			return nil, errors.New("GitHub GraphQL returned more repositories than expected")
+			return repositoryTotals{}, errors.New("GitHub GraphQL returned more repositories than expected")
 		}
 		if !*page.PageInfo.HasNextPage {
 			break
 		}
 		cursor := page.PageInfo.EndCursor
 		if cursor == "" || cursors[cursor] || received == *total || len(page.Nodes) == 0 {
-			return nil, errors.New("GitHub GraphQL repository pagination did not advance")
+			return repositoryTotals{}, errors.New("GitHub GraphQL repository pagination did not advance")
 		}
 		cursors[cursor] = true
 		var data profileResponse
 		if err := c.query(ctx, repositoriesQuery, map[string]string{"login": username, "after": cursor}, &data); err != nil {
-			return nil, fmt.Errorf("fetch GitHub repository page: %w", err)
+			return repositoryTotals{}, fmt.Errorf("fetch GitHub repository page: %w", err)
 		}
 		if data.User == nil || !strings.EqualFold(data.User.Login, username) {
-			return nil, errors.New("GitHub GraphQL repository page is missing the requested user")
+			return repositoryTotals{}, errors.New("GitHub GraphQL repository page is missing the requested user")
 		}
 		page = data.User.Repositories
 	}
 	if received != *total {
-		return nil, errors.New("GitHub GraphQL returned fewer repositories than expected")
+		return repositoryTotals{}, errors.New("GitHub GraphQL returned fewer repositories than expected")
 	}
 	if !complete {
-		return nil, nil
+		return repositoryTotals{}, nil
 	}
-	return &stars, nil
+	result := repositoryTotals{publicRepos: &publicRepos}
+	if starsComplete {
+		result.stars = &stars
+	}
+	if forksComplete {
+		result.forks = &forks
+	}
+	return result, nil
 }
