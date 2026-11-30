@@ -47,7 +47,9 @@ func compare() error {
 	if token == "" {
 		return errors.New("GITHUB_TOKEN is required")
 	}
-	input, err := github.NewClient(token).Fetch(context.Background(), "gofurry", window)
+	ctx := context.Background()
+	client := github.NewClient(token)
+	input, err := client.Fetch(ctx, "gofurry", window)
 	if err != nil {
 		return err
 	}
@@ -60,10 +62,12 @@ func compare() error {
 		api[day.Date] = day.Count
 	}
 	var pairs strings.Builder
+	var discrepantDates []time.Time
 	var missing, differing int
 	var apiTotal int64
 	for i, expected := range public {
-		day := window.Start.AddDate(0, 0, i).Format(time.DateOnly)
+		date := window.Start.AddDate(0, 0, i)
+		day := date.Format(time.DateOnly)
 		actual := api[day]
 		if actual == nil {
 			missing++
@@ -74,6 +78,7 @@ func compare() error {
 			}
 		}
 		differing++
+		discrepantDates = append(discrepantDates, date)
 		if differing <= 50 {
 			fmt.Fprintf(&pairs, "| %s | %d | %s |\n", day, *expected, formatted(actual))
 		}
@@ -89,6 +94,17 @@ func compare() error {
 		summary.WriteString(pairs.String())
 		if differing > 50 {
 			fmt.Fprintf(&summary, "\nFirst 50 differences shown. %d additional differences omitted.\n", differing-50)
+		}
+	}
+	if differing > 0 && differing <= 10 {
+		fmt.Fprintf(&summary, "\n365-day read-only Actions PR review count: %s.\n", formatted(input.CodeReviews))
+		fmt.Fprintln(&summary, "\n| UTC date | Single-day Actions calendar total | Single-day Actions PR review count |\n| --- | ---: | ---: |")
+		for _, date := range discrepantDates {
+			day, err := client.Fetch(ctx, "gofurry", stats.Window{Start: date, End: date})
+			if err != nil {
+				return fmt.Errorf("check aggregate review coverage on %s: %w", date.Format(time.DateOnly), err)
+			}
+			fmt.Fprintf(&summary, "| %s | %s | %s |\n", date.Format(time.DateOnly), formatted(day.CalendarTotal), formatted(day.CodeReviews))
 		}
 	}
 	body := summary.String()
