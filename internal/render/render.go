@@ -26,12 +26,14 @@ type theme struct {
 	Area, Peak, Average, Grid             string
 }
 
+const lightAccent = "#1A7F37"
+
 var themes = [...]theme{
 	{
 		Name: "light", Background: "#FFFFFF", Border: "#D0D7DE", Text: "#1F2328", Muted: "#656D76",
-		HeadingIcon: "#B45309", MetricIcon: "#A16207",
-		ChartLeft: "#B45309", ChartMiddle: "#D97706", ChartRight: "#C2410C",
-		Area: "#D97706", Peak: "#B45309", Average: "#8C959F", Grid: "#D8DEE4",
+		HeadingIcon: lightAccent, MetricIcon: "#656D76",
+		ChartLeft: lightAccent, ChartMiddle: lightAccent, ChartRight: lightAccent,
+		Area: lightAccent, Peak: lightAccent, Average: "#8C959F", Grid: "#D8DEE4",
 	},
 	{
 		Name: "dark", Background: "#0D1117", Border: "#30363D", Text: "#E6EDF3", Muted: "#8B949E",
@@ -63,7 +65,7 @@ type heading struct {
 type card struct {
 	heading
 	Metrics []metric
-	Footer  string
+	Period  string
 }
 
 type activityCard struct {
@@ -123,7 +125,6 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 							"Account totals use data visible to GitHub's API. " +
 							describeMetrics(overview) + sourceNote, synthetic},
 					Metrics: overview,
-					Footer:  "Account overview · Visible data",
 				},
 			},
 			{
@@ -133,7 +134,7 @@ func All(report stats.Report, synthetic bool) (map[string][]byte, error) {
 						"365 complete days, " + period + ". " + describeMetrics(contributions) +
 							" Repos committed counts repositories with commit contributions." + sourceNote, synthetic},
 					Metrics: contributions,
-					Footer:  period,
+					Period:  period,
 				},
 			},
 			{
@@ -164,8 +165,8 @@ func gridMetrics(specs ...metricSpec) []metric {
 	metrics := make([]metric, 0, len(specs))
 	for i, spec := range specs {
 		x := 20 + (i%3)*124
-		rowOffset := (i / 3) * 58
-		metrics = append(metrics, newMetric(x, 70+rowOffset, 100+rowOffset, 110,
+		rowOffset := (i / 3) * 54
+		metrics = append(metrics, newMetric(x, 68+rowOffset, 98+rowOffset, 110,
 			spec.Label, spec.Icon, count(spec.Count), 24))
 	}
 	return metrics

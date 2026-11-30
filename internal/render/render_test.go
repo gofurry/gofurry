@@ -29,12 +29,12 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 	}
 	for _, palette := range themes {
 		for _, card := range []struct {
-			name, title, viewBox, footer string
+			name, title, viewBox, period string
 			labels                       []string
 		}{
-			{"overview", "GitHub Overview", "0 0 392 200", "Account overview · Visible data",
+			{"overview", "GitHub Overview", "0 0 392 168", "",
 				[]string{"Stars earned", "Forks received", "Followers", "Public repos", "Pull requests", "Issues"}},
-			{"contributions", "Contributions", "0 0 392 200",
+			{"contributions", "Contributions", "0 0 392 168",
 				window.Start.Format(time.DateOnly) + " – " + window.End.Format(time.DateOnly) + " UTC",
 				[]string{"Commits", "Pull requests", "Code reviews", "Repos committed", "Issues opened", "Repos created"}},
 			{"activity", "Contribution Activity", "0 0 800 300", "",
@@ -51,7 +51,7 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 					tree.LabelledBy != tree.Title.ID+" "+tree.Description.ID {
 					t.Errorf("unexpected accessibility metadata or dimensions: %+v", tree)
 				}
-				if tree.Border.Width != "1" || tree.Border.Radius != "8" || tree.Border.Color != palette.Border {
+				if tree.Border.Width != "2" || tree.Border.Radius != "8" || tree.Border.Color != palette.Border {
 					t.Errorf("unexpected card border: %+v", tree.Border)
 				}
 				colors := []string{palette.Background, palette.Border, palette.Text, palette.Muted, palette.HeadingIcon}
@@ -70,20 +70,32 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 					t.Error("SVG fixture label is not exposed both visually and in the description")
 				}
 				var labels []string
-				footerFound := false
+				periodFound := false
 				for _, text := range tree.Texts {
 					if slices.Contains(card.labels, text.Text) {
 						labels = append(labels, text.Text)
 					}
-					if text.Text == card.footer && text.X == "20" && text.Y == "185" {
-						footerFound = true
+					if card.period != "" && text.Text == card.period {
+						periodFound = true
+						if text.X != "372" || text.Y != "33" || text.Anchor != "end" {
+							t.Errorf("date range should be aligned to the top right: %+v", text)
+						}
 					}
 				}
 				if !slices.Equal(labels, card.labels) {
 					t.Errorf("metric labels in order = %v, want %v", labels, card.labels)
 				}
-				if card.footer != "" && !footerFound {
-					t.Error("expected footer is missing")
+				if card.period != "" && !periodFound {
+					t.Error("date range is missing")
+				}
+				if card.name != "activity" {
+					textCount := 2 + 2*len(card.labels)
+					if card.period != "" {
+						textCount++
+					}
+					if len(tree.Texts) != textCount || len(tree.Paths) != 0 {
+						t.Error("compact card contains extra text or a divider")
+					}
 				}
 				if !bytes.Contains(doc, []byte("font-variant-numeric: tabular-nums")) {
 					t.Error("missing tabular numerals")
@@ -94,9 +106,13 @@ func TestAllThemesAndCardsAreDeterministicSVG(t *testing.T) {
 							t.Errorf("missing %s gradient", id)
 						}
 					}
-					for _, stop := range []string{"0%", "55%", "100%"} {
-						if !bytes.Contains(doc, []byte(`offset="`+stop+`"`)) {
-							t.Errorf("missing chart stop %s", stop)
+					lineColors := [3]string{"#1A7F37", "#1A7F37", "#1A7F37"}
+					if palette.Name == "dark" {
+						lineColors = [3]string{"#FBBF24", "#F59E0B", "#FB923C"}
+					}
+					for i, offset := range []string{"0%", "55%", "100%"} {
+						if !bytes.Contains(doc, []byte(`<stop offset="`+offset+`" stop-color="`+lineColors[i]+`"/>`)) {
+							t.Errorf("wrong %s chart stroke at %s, want %s", palette.Name, offset, lineColors[i])
 						}
 					}
 				}
@@ -300,11 +316,12 @@ type namedText struct {
 
 type structuralSVG struct {
 	XMLName     xml.Name
-	Role        string    `xml:"role,attr"`
-	ViewBox     string    `xml:"viewBox,attr"`
-	LabelledBy  string    `xml:"aria-labelledby,attr"`
-	Title       namedText `xml:"title"`
-	Description namedText `xml:"desc"`
+	Role        string     `xml:"role,attr"`
+	ViewBox     string     `xml:"viewBox,attr"`
+	LabelledBy  string     `xml:"aria-labelledby,attr"`
+	Title       namedText  `xml:"title"`
+	Description namedText  `xml:"desc"`
+	Paths       []struct{} `xml:"path"`
 	Border      struct {
 		Width  string `xml:"stroke-width,attr"`
 		Color  string `xml:"stroke,attr"`

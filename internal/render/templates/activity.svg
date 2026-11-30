@@ -12,7 +12,7 @@
       <stop offset="100%" stop-color="{{.Theme.Area}}" stop-opacity=".015"/>
     </linearGradient>
   </defs>
-  <rect x=".5" y=".5" width="799" height="299" rx="8" fill="{{.Theme.Background}}" stroke="{{.Theme.Border}}" stroke-width="1"/>
+  <rect x="1" y="1" width="798" height="298" rx="8" fill="{{.Theme.Background}}" stroke="{{.Theme.Border}}" stroke-width="2"/>
   <g transform="translate(20 17)" fill="none" stroke="{{.Theme.HeadingIcon}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     {{template "icon" .Icon}}
   </g>
