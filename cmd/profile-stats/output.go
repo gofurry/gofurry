@@ -9,11 +9,66 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 var outputNames = []string{
 	"overview-light.svg", "overview-dark.svg", "contributions-light.svg", "contributions-dark.svg",
 	"activity-light.svg", "activity-dark.svg", "index.html",
+}
+
+func validatePublicationSVGs(files map[string][]byte) error {
+	for _, name := range outputNames[:len(outputNames)-1] {
+		data := files[name]
+		if bytes.Contains(bytes.ToLower(data), []byte("sample data")) {
+			return fmt.Errorf("%s contains a sample data marker", name)
+		}
+		if err := validateSVG(data); err != nil {
+			return fmt.Errorf("validate %s: %w", name, err)
+		}
+		if err := validateStaticSVG(data); err != nil {
+			return fmt.Errorf("validate %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func validateStaticSVG(data []byte) error {
+	const namespace = "http://www.w3.org/2000/svg"
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		switch item := token.(type) {
+		case xml.Directive, xml.ProcInst:
+			return errors.New("unexpected SVG directive or processing instruction")
+		case xml.StartElement:
+			if item.Name.Space != namespace {
+				return errors.New("unexpected SVG element namespace")
+			}
+			switch item.Name.Local {
+			case "svg", "title", "desc", "defs", "linearGradient", "stop", "rect", "g", "text", "path", "circle":
+			default:
+				return errors.New("unexpected SVG element")
+			}
+			for _, attr := range item.Attr {
+				name := strings.ToLower(attr.Name.Local)
+				if attr.Name.Space != "" || name == "href" || name == "src" || strings.HasPrefix(name, "on") ||
+					(name == "style" && attr.Value != "font-variant-numeric: tabular-nums") {
+					return errors.New("unexpected SVG resource or scripting attribute")
+				}
+				if strings.Contains(strings.ToLower(attr.Value), "url(") &&
+					attr.Value != "url(#activity-line)" && attr.Value != "url(#activity-area)" {
+					return errors.New("unexpected SVG URL reference")
+				}
+			}
+		}
+	}
 }
 
 func replaceOutput(ctx context.Context, path string, files map[string][]byte) error {

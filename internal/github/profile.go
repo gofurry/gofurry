@@ -32,6 +32,7 @@ const profileQuery = `query Profile($login: String!, $from: DateTime!, $to: Date
 			totalPullRequestContributions
 			totalIssueContributions
 			totalRepositoryContributions
+			restrictedContributionsCount
 			contributionCalendar {
 				totalContributions
 				weeks { contributionDays { date contributionCount } }
@@ -86,6 +87,7 @@ type profileResponse struct {
 			TotalPullRequestContributions           *int64
 			TotalIssueContributions                 *int64
 			TotalRepositoryContributions            *int64
+			RestrictedContributionsCount            *int64
 			ContributionCalendar                    struct {
 				TotalContributions *int64
 				Weeks              []struct {
@@ -153,6 +155,7 @@ func (c *Client) Fetch(ctx context.Context, username string, window stats.Window
 		OpenedIssues:            contributions.TotalIssueContributions,
 		CreatedRepos:            contributions.TotalRepositoryContributions,
 		CalendarTotal:           calendar.TotalContributions,
+		RestrictedContributions: contributions.RestrictedContributionsCount,
 	}
 	for _, week := range calendar.Weeks {
 		for _, day := range week.ContributionDays {

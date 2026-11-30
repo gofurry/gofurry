@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gofurry/gofurry/internal/render"
+	"github.com/gofurry/gofurry/internal/stats"
 )
 
 func TestFixturePreviewAndFailureProtection(t *testing.T) {
@@ -90,6 +93,77 @@ func TestLiveModeRequiresCredential(t *testing.T) {
 	err := run(context.Background(), nil, time.Now(), io.Discard, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestPublicationRequiresLiveData(t *testing.T) {
+	for _, flag := range []string{"--require-complete", "--summary"} {
+		err := run(context.Background(), []string{flag, "--fixture", "fixture.json"}, time.Now(), io.Discard, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "require live GitHub data") {
+			t.Fatalf("unexpected %s result: %v", flag, err)
+		}
+	}
+}
+
+func TestPublicationVerificationSummary(t *testing.T) {
+	fixture, err := readFixture(filepath.Join("..", "..", "testdata", "profile-synthetic.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	window, err := parseWindow(fixture.End)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := *fixture.Stats
+	zero := int64(0)
+	input.Forks = &zero
+	input.RestrictedContributions = &zero
+	report, err := stats.Build(window, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyPublicationData(report); err != nil {
+		t.Fatal(err)
+	}
+	for _, synthetic := range []bool{false, true} {
+		files, err := render.All(report, synthetic)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := validatePublicationSVGs(files); (err != nil) != synthetic {
+			t.Fatalf("unexpected SVG validation for synthetic=%t: %v", synthetic, err)
+		}
+	}
+	complete := publicationSummary(input, report, nil, true)
+	for _, phrase := range []string{
+		"365 / 365 known UTC days", "52 / 52 full weeks", "All six SVGs passed", "Data completeness checks passed",
+		"API-reported restricted contributions: 0", "| Overview · Forks received | 0 |", "| Activity · Peak week |",
+	} {
+		if !strings.Contains(complete, phrase) {
+			t.Errorf("complete summary is missing %q", phrase)
+		}
+	}
+
+	input.Forks = nil
+	input.Days = input.Days[1:]
+	report, err = stats.Build(window, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = verifyPublicationData(report)
+	if err == nil || !strings.Contains(err.Error(), "calendar verification: missing days") {
+		t.Fatalf("incomplete data passed publication verification: %v", err)
+	}
+	incomplete := publicationSummary(input, report, err, false)
+	for _, phrase := range []string{
+		"364 / 365 known UTC days", "publication verification failed", "| Overview · Forks received | Unavailable |",
+	} {
+		if !strings.Contains(incomplete, phrase) {
+			t.Errorf("incomplete summary is missing %q", phrase)
+		}
+	}
+	if strings.Contains(incomplete, "All six SVGs passed") {
+		t.Error("incomplete summary claims the SVGs were checked")
 	}
 }
 

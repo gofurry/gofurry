@@ -50,6 +50,7 @@ type Input struct {
 	OpenedIssues            *int64 `json:"openedIssues"`
 	CreatedRepos            *int64 `json:"createdRepos"`
 	CalendarTotal           *int64 `json:"calendarTotal"`
+	RestrictedContributions *int64 `json:"-"` // API-reported anonymous count for verification summaries.
 	Days                    []Day  `json:"days"`
 }
 
@@ -130,6 +131,7 @@ func Build(window Window, input Input) (Report, error) {
 		{"opened issues", input.OpenedIssues},
 		{"created repositories", input.CreatedRepos},
 		{"calendar total", input.CalendarTotal},
+		{"restricted contributions", input.RestrictedContributions},
 	} {
 		if metric.value != nil && *metric.value < 0 {
 			return Report{}, fmt.Errorf("%s cannot be negative", metric.name)

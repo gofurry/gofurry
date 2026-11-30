@@ -64,6 +64,7 @@ func TestFetchProfileAndAllRepositoryPages(t *testing.T) {
 				"totalPullRequestContributions",
 				"totalIssueContributions",
 				"totalRepositoryContributions",
+				"restrictedContributionsCount",
 			} {
 				if !strings.Contains(request.Query, field) {
 					t.Errorf("profile query missing %q", field)
@@ -81,6 +82,7 @@ func TestFetchProfileAndAllRepositoryPages(t *testing.T) {
 				"contributionsCollection":{"totalCommitContributions":17,
 					"totalRepositoriesWithContributedCommits":3,"totalPullRequestReviewContributions":11,
 					"totalPullRequestContributions":7,"totalIssueContributions":0,"totalRepositoryContributions":2,
+					"restrictedContributionsCount":6,
 					"contributionCalendar":{"totalContributions":12,"weeks":[
 						{"contributionDays":[{"date":"2024-03-01","contributionCount":0}]},
 						{"contributionDays":[{"date":"2024-03-02","contributionCount":12}]}
@@ -131,6 +133,7 @@ func TestFetchProfileAndAllRepositoryPages(t *testing.T) {
 		{"opened issues", got.OpenedIssues, 0},
 		{"created repositories", got.CreatedRepos, 2},
 		{"calendar", got.CalendarTotal, 12},
+		{"restricted contributions", got.RestrictedContributions, 6},
 	}
 	for _, metric := range metrics {
 		if metric.got == nil || *metric.got != metric.want {

@@ -41,6 +41,8 @@ func run(ctx context.Context, args []string, now time.Time, stdout, stderr io.Wr
 	output := flags.String("output", defaultOutput, "dedicated output directory for generated files")
 	fixture := flags.String("fixture", "", "path to synthetic statistics JSON (offline mode)")
 	end := flags.String("end", "", "last complete UTC date, inclusive (YYYY-MM-DD)")
+	requireComplete := flags.Bool("require-complete", false, "require complete live statistics and publication-safe SVGs")
+	summary := flags.Bool("summary", false, "append live verification results to GITHUB_STEP_SUMMARY")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -49,6 +51,17 @@ func run(ctx context.Context, args []string, now time.Time, stdout, stderr io.Wr
 	}
 	if flags.NArg() != 0 || strings.TrimSpace(*username) == "" || strings.TrimSpace(*output) == "" {
 		return errors.New("supply a username and output directory without positional arguments")
+	}
+	synthetic := *fixture != ""
+	if synthetic && (*requireComplete || *summary) {
+		return errors.New("--require-complete and --summary require live GitHub data")
+	}
+	var summaryPath string
+	if *summary {
+		summaryPath = os.Getenv("GITHUB_STEP_SUMMARY")
+		if summaryPath == "" {
+			return errors.New("--summary requires GITHUB_STEP_SUMMARY")
+		}
 	}
 	window := stats.NewWindow(now)
 	if *end != "" {
@@ -60,7 +73,6 @@ func run(ctx context.Context, args []string, now time.Time, stdout, stderr io.Wr
 	}
 
 	var input stats.Input
-	synthetic := *fixture != ""
 	if synthetic {
 		data, err := readFixture(*fixture)
 		if err != nil {
@@ -85,23 +97,43 @@ func run(ctx context.Context, args []string, now time.Time, stdout, stderr io.Wr
 		var err error
 		input, err = github.NewClient(token).Fetch(ctx, *username, window)
 		if err != nil {
-			return err
+			return summarizeFailure(summaryPath, window, "GitHub data retrieval did not complete. See the command log for the sanitized error.", err)
 		}
 	}
 
 	report, err := stats.Build(window, input)
 	if err != nil {
-		return err
+		return summarizeFailure(summaryPath, window, "GitHub data was retrieved, but the calendar or metrics could not be processed. See the command log for the sanitized error.", err)
+	}
+	var verificationErr error
+	if *requireComplete || *summary {
+		verificationErr = verifyPublicationData(report)
+	}
+	if *requireComplete && verificationErr != nil {
+		if summaryPath != "" {
+			return errors.Join(verificationErr, appendJobSummary(summaryPath, publicationSummary(input, report, verificationErr, false)))
+		}
+		return verificationErr
 	}
 	files, err := render.All(report, synthetic)
 	if err != nil {
 		return err
+	}
+	if *requireComplete {
+		if err := validatePublicationSVGs(files); err != nil {
+			return summarizeFailure(summaryPath, window, "The data checks passed, but the SVG publication checks failed. See the command log for the sanitized error.", err)
+		}
 	}
 	page, err := previewHTML(*username, synthetic)
 	if err != nil {
 		return err
 	}
 	files["index.html"] = page
+	if summaryPath != "" {
+		if err := appendJobSummary(summaryPath, publicationSummary(input, report, verificationErr, *requireComplete)); err != nil {
+			return err
+		}
+	}
 	if err := replaceOutput(ctx, *output, files); err != nil {
 		return err
 	}
