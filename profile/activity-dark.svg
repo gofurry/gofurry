@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300" role="img" aria-labelledby="activity-title activity-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" style="font-variant-numeric: tabular-nums">
   <title id="activity-title">Contribution Activity</title>
-  <desc id="activity-desc">365 complete days, 2025-12-07 – 2026-12-06 UTC. Total contributions: 3,218. Active days: 226. Weekly average: 61.7. Peak week: 210. Weekly average is per seven calendar days. Peak week spans 2026-11-30 – 2026-12-06 UTC. The line shows totals in consecutive seven-day buckets ending on the final date. The first bucket covers 1 day and is shown separately when available.</desc>
+  <desc id="activity-desc">365 complete days, 2025-12-08 – 2026-12-07 UTC. Total contributions: 3,218. Active days: 226. Weekly average: 61.7. Peak week: 189. Weekly average is per seven calendar days. Peak week spans 2026-12-01 – 2026-12-07 UTC. The line shows totals in consecutive seven-day buckets ending on the final date. The first bucket covers 1 day and is shown separately when available.</desc>
   <defs>
     <linearGradient id="activity-line" x1="66" y1="0" x2="779" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FBBF24"/>
@@ -32,7 +32,7 @@
   <text x="408" y="80" font-size="23" font-weight="600" fill="#E6EDF3">61.7</text>
 
   <text x="602" y="54" font-size="12" fill="#8B949E">Peak week</text>
-  <text x="602" y="80" font-size="23" font-weight="600" fill="#E6EDF3">210</text>
+  <text x="602" y="80" font-size="23" font-weight="600" fill="#E6EDF3">189</text>
 
 
   <g fill="#8B949E" font-size="11" text-anchor="end" aria-hidden="true">
@@ -40,33 +40,36 @@
     <path d="M 66 239.00 H 779" stroke="#30363D" stroke-opacity=".76"/>
     <text x="56" y="239.00" dy="3.5">0</text>
 
-    <path d="M 66 195.67 H 779" stroke="#30363D" stroke-opacity=".76"/>
-    <text x="56" y="195.67" dy="3.5">100</text>
+    <path d="M 66 206.50 H 779" stroke="#30363D" stroke-opacity=".76"/>
+    <text x="56" y="206.50" dy="3.5">50</text>
 
-    <path d="M 66 152.33 H 779" stroke="#30363D" stroke-opacity=".76"/>
-    <text x="56" y="152.33" dy="3.5">200</text>
+    <path d="M 66 174.00 H 779" stroke="#30363D" stroke-opacity=".76"/>
+    <text x="56" y="174.00" dy="3.5">100</text>
+
+    <path d="M 66 141.50 H 779" stroke="#30363D" stroke-opacity=".76"/>
+    <text x="56" y="141.50" dy="3.5">150</text>
 
     <path d="M 66 109.00 H 779" stroke="#30363D" stroke-opacity=".76"/>
-    <text x="56" y="109.00" dy="3.5">300</text>
+    <text x="56" y="109.00" dy="3.5">200</text>
 
   </g>
 
-  <path d="M 79.71 239.00 L 93.42 239.00 L 107.13 239.00 L 120.85 239.00 L 134.56 239.00 L 148.27 239.00 L 161.98 238.13 L 175.69 239.00 L 189.40 239.00 L 203.12 239.00 L 216.83 239.00 L 230.54 239.00 L 244.25 239.00 L 257.96 239.00 L 271.67 239.00 L 285.38 232.50 L 299.10 231.63 L 312.81 235.97 L 326.52 223.83 L 340.23 233.37 L 353.94 200.43 L 367.65 211.70 L 381.37 177.47 L 395.08 199.57 L 408.79 206.07 L 422.50 193.07 L 436.21 191.33 L 449.92 213.00 L 463.63 196.97 L 477.35 229.47 L 491.06 211.70 L 504.77 232.07 L 518.48 210.40 L 532.19 205.20 L 545.90 197.40 L 559.62 183.53 L 573.33 178.77 L 587.04 203.90 L 600.75 200.87 L 614.46 212.57 L 628.17 203.90 L 641.88 199.13 L 655.60 232.07 L 669.31 227.73 L 683.02 209.53 L 696.73 175.73 L 710.44 174.43 L 724.15 161.43 L 737.87 167.50 L 751.58 161.00 L 765.29 176.17 L 779.00 148.00 L 779.00 239.00 L 79.71 239.00 Z" fill="url(#activity-area)"/>
+  <path d="M 79.71 239.00 L 93.42 239.00 L 107.13 239.00 L 120.85 239.00 L 134.56 239.00 L 148.27 239.00 L 161.98 237.70 L 175.69 239.00 L 189.40 239.00 L 203.12 239.00 L 216.83 239.00 L 230.54 239.00 L 244.25 239.00 L 257.96 239.00 L 271.67 239.00 L 285.38 220.80 L 299.10 236.40 L 312.81 233.80 L 326.52 216.25 L 340.23 218.85 L 353.94 182.45 L 367.65 193.50 L 381.37 158.40 L 395.08 166.85 L 408.79 205.20 L 422.50 151.25 L 436.21 181.80 L 449.92 196.10 L 463.63 183.75 L 477.35 208.45 L 491.06 216.25 L 504.77 225.35 L 518.48 199.35 L 532.19 179.85 L 545.90 165.55 L 559.62 163.60 L 573.33 160.35 L 587.04 183.10 L 600.75 184.40 L 614.46 196.10 L 628.17 180.50 L 641.88 181.80 L 655.60 235.75 L 669.31 222.10 L 683.02 187.00 L 696.73 136.30 L 710.44 141.50 L 724.15 131.75 L 737.87 121.35 L 751.58 127.85 L 765.29 142.80 L 779.00 116.15 L 779.00 239.00 L 79.71 239.00 Z" fill="url(#activity-area)"/>
 
   <g fill="none" stroke="url(#activity-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 79.71 239.00 L 93.42 239.00 L 107.13 239.00 L 120.85 239.00 L 134.56 239.00 L 148.27 239.00 L 161.98 238.13 L 175.69 239.00 L 189.40 239.00 L 203.12 239.00 L 216.83 239.00 L 230.54 239.00 L 244.25 239.00 L 257.96 239.00 L 271.67 239.00 L 285.38 232.50 L 299.10 231.63 L 312.81 235.97 L 326.52 223.83 L 340.23 233.37 L 353.94 200.43 L 367.65 211.70 L 381.37 177.47 L 395.08 199.57 L 408.79 206.07 L 422.50 193.07 L 436.21 191.33 L 449.92 213.00 L 463.63 196.97 L 477.35 229.47 L 491.06 211.70 L 504.77 232.07 L 518.48 210.40 L 532.19 205.20 L 545.90 197.40 L 559.62 183.53 L 573.33 178.77 L 587.04 203.90 L 600.75 200.87 L 614.46 212.57 L 628.17 203.90 L 641.88 199.13 L 655.60 232.07 L 669.31 227.73 L 683.02 209.53 L 696.73 175.73 L 710.44 174.43 L 724.15 161.43 L 737.87 167.50 L 751.58 161.00 L 765.29 176.17 L 779.00 148.00"/>
+    <path d="M 79.71 239.00 L 93.42 239.00 L 107.13 239.00 L 120.85 239.00 L 134.56 239.00 L 148.27 239.00 L 161.98 237.70 L 175.69 239.00 L 189.40 239.00 L 203.12 239.00 L 216.83 239.00 L 230.54 239.00 L 244.25 239.00 L 257.96 239.00 L 271.67 239.00 L 285.38 220.80 L 299.10 236.40 L 312.81 233.80 L 326.52 216.25 L 340.23 218.85 L 353.94 182.45 L 367.65 193.50 L 381.37 158.40 L 395.08 166.85 L 408.79 205.20 L 422.50 151.25 L 436.21 181.80 L 449.92 196.10 L 463.63 183.75 L 477.35 208.45 L 491.06 216.25 L 504.77 225.35 L 518.48 199.35 L 532.19 179.85 L 545.90 165.55 L 559.62 163.60 L 573.33 160.35 L 587.04 183.10 L 600.75 184.40 L 614.46 196.10 L 628.17 180.50 L 641.88 181.80 L 655.60 235.75 L 669.31 222.10 L 683.02 187.00 L 696.73 136.30 L 710.44 141.50 L 724.15 131.75 L 737.87 121.35 L 751.58 127.85 L 765.29 142.80 L 779.00 116.15"/>
   </g>
-  <path d="M 66 212.26 H 779" fill="none" stroke="#8B949E" stroke-width="1" stroke-dasharray="4 4"/>
+  <path d="M 66 198.89 H 779" fill="none" stroke="#8B949E" stroke-width="1" stroke-dasharray="4 4"/>
   <g fill="none" stroke="#FBBF24" stroke-width="2">
 
-    <circle cx="66.00" cy="239.00" r="3" fill="#0D1117"><title>2025-12-07 UTC: 0 contributions (partial bucket)</title></circle>
+    <circle cx="66.00" cy="239.00" r="3" fill="#0D1117"><title>2025-12-08 UTC: 0 contributions (partial bucket)</title></circle>
   </g>
 
-  <circle cx="779.00" cy="148.00" r="4" fill="#0D1117" stroke="#FBBF24" stroke-width="2"><title>Peak week: 2026-11-30 – 2026-12-06 UTC: 210 contributions</title></circle>
-  <text x="771.00" y="139.00" text-anchor="end" font-size="11" font-weight="600" paint-order="stroke" stroke="#0D1117" stroke-width="3" stroke-linejoin="round" fill="#FBBF24">210</text>
+  <circle cx="779.00" cy="116.15" r="4" fill="#0D1117" stroke="#FBBF24" stroke-width="2"><title>Peak week: 2026-12-01 – 2026-12-07 UTC: 189 contributions</title></circle>
+  <text x="771.00" y="107.15" text-anchor="end" font-size="11" font-weight="600" paint-order="stroke" stroke="#0D1117" stroke-width="3" stroke-linejoin="round" fill="#FBBF24">189</text>
 
   <g fill="#8B949E" font-size="11" text-anchor="middle" aria-hidden="true">
-    <text x="89.51" y="257">Dec</text><text x="144.35" y="257">Jan</text><text x="202.14" y="257">Feb</text><text x="259.92" y="257">Mar</text><text x="319.66" y="257">Apr</text><text x="379.41" y="257">May</text><text x="439.15" y="257">Jun</text><text x="498.89" y="257">Jul</text><text x="559.62" y="257">Aug</text><text x="619.36" y="257">Sep</text><text x="679.10" y="257">Oct</text><text x="738.84" y="257">Nov</text>
+    <text x="88.53" y="257">Dec</text><text x="142.39" y="257">Jan</text><text x="200.18" y="257">Feb</text><text x="257.96" y="257">Mar</text><text x="317.70" y="257">Apr</text><text x="377.45" y="257">May</text><text x="437.19" y="257">Jun</text><text x="496.93" y="257">Jul</text><text x="557.66" y="257">Aug</text><text x="617.40" y="257">Sep</text><text x="677.14" y="257">Oct</text><text x="736.89" y="257">Nov</text>
   </g>
 
   <g transform="translate(272 274)" fill="#8B949E" font-size="11" aria-hidden="true">
